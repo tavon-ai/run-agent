@@ -56,12 +56,15 @@ by the SDK but are not exposed by this runner.
 | `ANTHROPIC_API_KEY` | — | Anthropic authentication |
 | `MODEL` | `auto` | Model ID; explicit ID required for Anthropic |
 | `AGENTS_DIR` | `/app/agents` in Docker | Agent definitions directory |
-| `SKILLS_DIR` | unset | Optional skill bundles directory |
+| `SKILLS_DIR` | `/app/skills` in Docker; unset locally | Skill bundles directory; override for a custom location |
 | `PERMISSIONS` | `read-only` | `read-only` or `all` |
 | `TIMEOUT_MS` | `300000` | SDK response wait timeout in milliseconds |
 
 Relative paths resolve against the working directory. Outside Docker, the default
-agent directory is `examples/reviewer` beside `run.mjs`. `--help` works without credentials.
+agent directory is `agents` beside `run.mjs`. Supply your definitions there or set
+`AGENTS_DIR` explicitly (for example, `./examples/reviewer` when running the example
+from source). The base image contains no agent definitions or skills.
+`--help` works without credentials.
 
 `npm start` and `npm run test:e2e` load `.env` automatically using Node's built-in
 loader. Existing environment variables take precedence. Direct `node run.mjs`

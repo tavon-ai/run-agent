@@ -28,6 +28,14 @@ function docker(args, timeout, input) {
 
 console.log("Building runtime image (no credentials passed to the build)...");
 docker(["build", "-t", baseImage, "."], 600_000);
+docker([
+  "run", "--rm", "--entrypoint", "node", baseImage, "--input-type=module", "-e",
+  'import assert from "node:assert/strict"; import fs from "node:fs"; ' +
+  'assert.deepEqual(fs.readdirSync("/app/agents"), []); ' +
+  'assert.deepEqual(fs.readdirSync("/app/skills"), []); ' +
+  'assert.equal(process.env.SKILLS_DIR, "/app/skills");',
+], 30_000);
+console.log("PASS: base image contains no agent definitions or skills.");
 console.log("Packaging the example agent into its own image...");
 // Use the runtime under test without adding test-only options to the example.
 const exampleDockerfile = readFileSync(new URL("../examples/reviewer/Dockerfile", import.meta.url), "utf8");
@@ -43,7 +51,7 @@ try {
     "run", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "TIMEOUT_MS=120000", image, "reviewer",
+    "-e", "TIMEOUT_MS=120000", "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
     "Review this JavaScript function for correctness: function add(a, b) { return a - b; } " +
     "Explain the bug and show the corrected return expression. Do not use tools.",
   ], 180_000);
@@ -74,6 +82,37 @@ try {
   assert.match(skillOutput, /PASS: SDK events confirm/);
   assert.equal(readFileSync(join(fixture, "package.json"), "utf8"), manifest);
   console.log(skillOutput.trim());
+
+  console.log("Running authenticated HTTP review (billable API request)...");
+  docker([
+    "run", "-d", "--rm", "--init", "--name", name,
+    "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
+    "-e", "TIMEOUT_MS=120000", "-p", "127.0.0.1::8080", image,
+  ], 30_000);
+  const port = docker(["port", name, "8080/tcp"], 15_000).trim().split(":").at(-1);
+  const url = `http://127.0.0.1:${port}`;
+  let healthy = false;
+  for (let attempt = 0; attempt < 30; attempt++) {
+    try {
+      const health = await fetch(`${url}/health`, { signal: AbortSignal.timeout(2000) });
+      healthy = health.ok && (await health.json()).status === "ok";
+    } catch { /* Wait for the server to listen. */ }
+    if (healthy) break;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  assert.ok(healthy, "HTTP container must become healthy");
+  const response = await fetch(`${url}/run`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt:
+      "Review function add(a, b) { return a - b; }. Show the corrected return expression. Do not use tools.",
+    }),
+    signal: AbortSignal.timeout(180_000),
+  });
+  assert.equal(response.status, 200, "HTTP review must succeed");
+  assert.match((await response.json()).answer, /a\s*\+\s*b/);
+  console.log("PASS: HTTP service is healthy and POST /run returns the correction a + b.");
 } finally {
   // Also remove containers left running after a client-side timeout or failure.
   spawnSync("docker", ["rm", "-f", name], { encoding: "utf8", timeout: 15_000 });
