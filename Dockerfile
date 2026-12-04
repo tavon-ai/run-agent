@@ -15,7 +15,6 @@ RUN --mount=type=cache,id=run-agent-npm,target=/root/.npm,sharing=locked \
     && node -e 'const p = `${process.platform}-${process.arch}`; require("node:fs").accessSync(`node_modules/@microsoft/copilot-sdk-${p}/prebuilds/${p}/runtime.node`)'
 
 COPY run.mjs ./
-COPY scripts/smoke.mjs ./scripts/smoke.mjs
 COPY README.md LICENSE ./
 
 RUN mkdir /workspace /app/agents /app/skills && chown node:node /workspace

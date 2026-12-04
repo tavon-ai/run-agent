@@ -19,4 +19,7 @@ jobs:
       - run: npm run test:smoke
       - run: docker build -t run-agent:test .
       - run: docker run --rm run-agent:test --help
-      - run: docker run --rm --entrypoint node run-agent:test /app/scripts/smoke.mjs
+      - run: |
+          docker run --rm --init --entrypoint node \
+            --mount "type=bind,source=$PWD/scripts/smoke.mjs,target=/app/scripts/smoke.mjs,readonly" \
+            run-agent:test /app/scripts/smoke.mjs

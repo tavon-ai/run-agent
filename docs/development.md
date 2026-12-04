@@ -37,9 +37,12 @@ AGENTS_DIR=./examples/reviewer SKILLS_DIR=./examples/reviewer/skills \
 ```sh
 docker build -t run-agent .
 docker run --rm run-agent --help
-docker run --rm --entrypoint node run-agent /app/scripts/smoke.mjs
+docker run --rm --init --entrypoint node \
+  --mount "type=bind,source=$PWD/scripts/smoke.mjs,target=/app/scripts/smoke.mjs,readonly" \
+  run-agent /app/scripts/smoke.mjs
 ```
 
+The smoke test is mounted read-only for testing, not shipped in the image.
 The base image contains no agent definitions or skills. E2E substitutes this
 local base into the example Dockerfile so it tests the runtime under development.
 CI runs unit and smoke tests, including container smoke; authenticated E2E is opt-in.
