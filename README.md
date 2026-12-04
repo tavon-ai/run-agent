@@ -5,6 +5,10 @@
 Run `.agent.md` definitions using a small Docker runtime. The embedded Copilot SDK
 loads the agent and provides the agent loop and built-in tools.
 
+<p align="center">
+  <img src="docs/agent-flow.svg" width="688" alt="The CLI generates agent.md; Docker packages it on top of the Copilot agent harness to form a runnable agent">
+</p>
+
 ## Define the agent
 
 The [reviewer example](examples/reviewer/reviewer.agent.md) combines instructions,
