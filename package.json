@@ -7,9 +7,10 @@
   "license": "MIT",
   "engines": { "node": ">=22.12.0" },
   "scripts": {
-    "start": "node run.mjs",
+    "start": "node --env-file-if-exists=.env run.mjs",
     "test": "node --test",
-    "test:smoke": "node scripts/smoke.mjs"
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:e2e": "node --env-file-if-exists=.env scripts/e2e.mjs"
   },
   "dependencies": { "@microsoft/copilot-sdk": "2.0.6" }
 }

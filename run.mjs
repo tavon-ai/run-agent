@@ -7,10 +7,12 @@ export const usage = `Usage: run-agent <agent> <prompt>
 Example: run-agent reviewer "Review the project in /workspace"
 
 Environment:
-  COPILOT_GITHUB_TOKEN  GitHub token with Copilot access
+  PROVIDER             copilot (default) or anthropic
+  COPILOT_GITHUB_TOKEN  GitHub token with Copilot access (copilot provider)
+  ANTHROPIC_API_KEY    Anthropic API key (anthropic provider; runtime only)
   AGENTS_DIR           Agent definitions (default: ./agents beside run.mjs)
   SKILLS_DIR           Optional directory containing skill bundles
-  MODEL                Model identifier (default: auto)
+  MODEL                Model identifier (default: auto; required for anthropic)
   PERMISSIONS          read-only (default) or all (trusted agents only)
   TIMEOUT_MS           Response timeout (default: 300000)
 `;
@@ -27,7 +29,19 @@ export function configuration(args, env = process.env) {
   if (!Number.isSafeInteger(timeout) || timeout <= 0) {
     throw new Error("TIMEOUT_MS must be a positive safe integer");
   }
+  const provider = env.PROVIDER || "copilot";
+  if (!["copilot", "anthropic"].includes(provider)) {
+    throw new Error("PROVIDER must be copilot or anthropic");
+  }
+  if (provider === "anthropic" && !env.ANTHROPIC_API_KEY?.trim()) {
+    throw new Error("ANTHROPIC_API_KEY is required for PROVIDER=anthropic");
+  }
+  if (provider === "anthropic" && (!env.MODEL?.trim() || env.MODEL === "auto")) {
+    throw new Error("MODEL must be an explicit Anthropic model ID for PROVIDER=anthropic");
+  }
   return {
+    provider,
+    apiKey: provider === "anthropic" ? env.ANTHROPIC_API_KEY : undefined,
     agent: args[0], prompt: args[1], permissions, timeout,
     directory: resolve(env.AGENTS_DIR || fileURLToPath(new URL("./agents", import.meta.url))),
     skillsDirectory: env.SKILLS_DIR ? resolve(env.SKILLS_DIR) : undefined,
@@ -42,7 +56,18 @@ export function readOnly(request) {
 export async function run(config, client, approveAll) {
   try {
     const session = await client.createSession({
-      model: config.model,
+      model: config.provider === "anthropic" ? `anthropic/${config.model}` : config.model,
+      ...(config.provider === "anthropic" && {
+        github: { capi: { enabled: false } },
+        inference: {
+          defaultProvider: "anthropic",
+          providers: [{
+            name: "anthropic", type: "anthropic",
+            baseUrl: "https://api.anthropic.com", apiKey: config.apiKey,
+          }],
+          models: [{ id: config.model, provider: "anthropic" }],
+        },
+      }),
       workingDirectory: process.cwd(),
       agents: { directories: [config.directory] },
       ...(config.skillsDirectory && { skills: { directories: [config.skillsDirectory] } }),

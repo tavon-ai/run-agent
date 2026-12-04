@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 FROM node:22-bookworm-slim
 
 RUN apt-get update \
@@ -7,7 +8,11 @@ RUN apt-get update \
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Keep optional dependencies: they contain the platform-specific native runtime.
-RUN npm ci --omit=dev && npm cache clean --force
+# Persist downloaded tarballs even if a later build step fails. Do not clean this cache.
+RUN --mount=type=cache,id=run-agent-npm,target=/root/.npm,sharing=locked \
+    npm ci --omit=dev --no-audit --no-fund --loglevel=http \
+      --fetch-retries=1 --fetch-timeout=600000 \
+    && node -e 'const p = `${process.platform}-${process.arch}`; require("node:fs").accessSync(`node_modules/@microsoft/copilot-sdk-${p}/prebuilds/${p}/runtime.node`)'
 
 COPY run.mjs ./
 COPY agents ./agents

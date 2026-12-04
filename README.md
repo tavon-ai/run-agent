@@ -160,10 +160,12 @@ for this container, not GitHub's hosted agent environment.
 
 | Environment variable | Default | Purpose |
 | --- | --- | --- |
+| `PROVIDER` | `copilot` | `copilot` or `anthropic` |
 | `COPILOT_GITHUB_TOKEN` | — | Recommended GitHub token for Copilot authentication |
+| `ANTHROPIC_API_KEY` | — | Anthropic API key when `PROVIDER=anthropic` |
 | `AGENTS_DIR` | `/app/agents` in Docker | Directory containing agent definitions |
 | `SKILLS_DIR` | unset | Optional directory containing skill bundles |
-| `MODEL` | `auto` | Copilot model identifier |
+| `MODEL` | `auto` | Model identifier; an explicit Anthropic model ID is required for `PROVIDER=anthropic` |
 | `PERMISSIONS` | `read-only` | Approve read permission requests only; `all` approves all requests |
 | `TIMEOUT_MS` | `300000` | SDK response wait timeout in milliseconds |
 
@@ -188,10 +190,36 @@ The mounted directory must be writable by UID 1000. `all` is the SDK's
 `approveAll` policy, including shell commands, writes, MCP, and network permission
 requests. Use it only with trusted agents and workloads.
 
-BYOK and organization server-to-server authentication are supported by the SDK,
-but this minimal CLI does not expose provider configuration. To add BYOK, adapt
-the session options in `run.mjs` using the official documentation below; forward
-provider keys only at runtime, never during image build.
+### Anthropic (bring your own API key)
+
+For local npm commands, copy `.env.example` to `.env` and fill in
+`ANTHROPIC_API_KEY` and a `MODEL` ID available to your Anthropic API account:
+
+```sh
+cp .env.example .env
+# Edit .env privately, then:
+npm start -- reviewer 'Review this function: function add(a,b){return a-b}'
+```
+
+`npm start` and `npm run test:e2e` automatically load `.env` using Node's built-in
+loader; existing shell variables take precedence. `.env` is ignored by Git and
+excluded from Docker builds. Do not commit credentials. Direct `node run.mjs`
+and `docker run` commands do not automatically load this file.
+
+Alternatively, set `ANTHROPIC_API_KEY` securely in your shell and choose a model ID. A Claude subscription/login token is not an API key;
+API usage is billed separately. No GitHub token or Copilot subscription is needed
+for this provider. Copilot inference is explicitly disabled in Anthropic mode.
+
+```sh
+export MODEL='<your-anthropic-model-id>'
+docker run --rm --init \
+  -e PROVIDER=anthropic -e ANTHROPIC_API_KEY -e MODEL \
+  run-agent reviewer 'Review this function: function add(a,b){return a-b}'
+```
+
+Forward provider keys only at runtime, never during image build. Other BYOK
+providers and organization server-to-server authentication are supported by the
+SDK but are not exposed by this CLI.
 
 ## Security and operational limits
 
@@ -230,6 +258,24 @@ It uses a dummy BYOK endpoint and sends no inference request, so no token or pai
 model call is needed. CI also builds the container and runs this smoke test inside
 it. A real authenticated prompt is a separate end-to-end check; it requires your
 credentials and may incur usage charges.
+
+### Authenticated Docker end-to-end test (opt-in)
+
+Set `ANTHROPIC_API_KEY` and `MODEL` in your local `.env` (see `.env.example`),
+or securely load them into the invoking process's environment, then run:
+
+```sh
+npm run test:e2e
+```
+
+This builds the image, runs the actual `reviewer` agent through Anthropic, and
+asserts that its review corrects `a - b` to `a + b`. It makes a **billable API
+request** and does not run as part of `npm test` or CI. The test passes the key
+only at container runtime, imposes a three-minute container-command timeout, and
+removes the container on completion/failure. It mounts no host project files.
+The model response is probabilistic; the assertion checks the correction rather
+than exact prose. Requires a running Docker daemon. Builds have a ten-minute
+timeout. This covers inference and stdout, not agent tool use or skill loading.
 
 Keep optional npm dependencies enabled: these contain the platform-specific native
 runtime. `package-lock.json` and SDK version `2.0.6` are pinned for repeatable

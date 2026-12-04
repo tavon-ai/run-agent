@@ -17,6 +17,18 @@ test("defaults and overrides", () => {
   assert.equal(custom.permissions, "all");
 });
 
+test("Anthropic requires a key and explicit model; provider choice is explicit", () => {
+  const args = ["reviewer", "Review"];
+  assert.throws(() => configuration(args, { PROVIDER: "other" }), /PROVIDER/);
+  assert.throws(() => configuration(args, { PROVIDER: "anthropic" }), /ANTHROPIC_API_KEY/);
+  for (const model of [undefined, "", " ", "auto"]) {
+    assert.throws(() => configuration(args, {
+      PROVIDER: "anthropic", ANTHROPIC_API_KEY: "test-key", MODEL: model,
+    }), /MODEL/);
+  }
+  assert.equal(configuration(args, { ANTHROPIC_API_KEY: "test-key" }).provider, "copilot");
+});
+
 test("invalid invocation fails early", () => {
   for (const args of [[], ["reviewer"], ["", "prompt"], ["a", " "], ["a", "b", "c"]]) {
     assert.throws(() => configuration(args, {}), /Usage:/);
@@ -64,6 +76,25 @@ test("selects directory-discovered agent before sending prompt", async () => {
   assert.deepEqual(client.calls[1][1], { name: "reviewer" });
   assert.equal(client.calls[0][1].permissions.onRequest, readOnly);
   assert.equal(client.calls[2][2], 300000);
+});
+
+test("Anthropic config registers the provider and model with Copilot inference disabled", async () => {
+  const client = fakeClient();
+  const options = configuration(["reviewer", "Review"], {
+    PROVIDER: "anthropic", ANTHROPIC_API_KEY: "test-key", MODEL: "claude-test-model",
+  });
+  await run(options, client);
+  const session = client.calls[0][1];
+  assert.equal(session.model, "anthropic/claude-test-model");
+  assert.deepEqual(session.github, { capi: { enabled: false } });
+  assert.deepEqual(session.inference, {
+    defaultProvider: "anthropic",
+    providers: [{ name: "anthropic", type: "anthropic", baseUrl: "https://api.anthropic.com", apiKey: "test-key" }],
+    models: [{ id: "claude-test-model", provider: "anthropic" }],
+  });
+  const copilot = fakeClient();
+  await run(config(), copilot);
+  assert.equal(copilot.calls[0][1].inference, undefined);
 });
 
 test("passes optional skill discovery directories to the SDK", async () => {

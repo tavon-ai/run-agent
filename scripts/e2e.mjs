@@ -1,0 +1,44 @@
+// Opt-in: makes a real, billable Anthropic request through the Docker image.
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
+import { configuration } from "../run.mjs";
+
+const env = { ...process.env, PROVIDER: "anthropic" };
+// Validate before building anything. Never print the configuration or API key.
+configuration(["reviewer", "e2e"], env);
+const root = fileURLToPath(new URL("../", import.meta.url));
+const image = "run-agent:e2e";
+const name = `run-agent-e2e-${randomUUID()}`;
+const redact = (text) => text.split(env.ANTHROPIC_API_KEY).join("[REDACTED]");
+function docker(args, timeout) {
+  const result = spawnSync("docker", args, {
+    cwd: root, env, encoding: "utf8", timeout, maxBuffer: 10 * 1024 * 1024,
+  });
+  if (result.error || result.status !== 0) {
+    throw new Error(redact(`Docker command failed: ${result.error?.message || result.status}\n${result.stdout || ""}\n${result.stderr || ""}`));
+  }
+  return result.stdout;
+}
+
+console.log("Building Docker image (no credentials passed to the build)...");
+docker(["build", "-t", image, "."], 600_000);
+try {
+  console.log("Running authenticated Anthropic review (billable API request)...");
+  const output = docker([
+    "run", "--rm", "--init", "--name", name,
+    "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
+    "-e", "TIMEOUT_MS=120000", image, "reviewer",
+    "Review this JavaScript function for correctness: function add(a, b) { return a - b; } " +
+    "Explain the bug and show the corrected return expression. Do not use tools.",
+  ], 180_000);
+  assert.ok(output.trim(), "Expected nonempty stdout");
+  // Avoid exact prose matching while requiring a concrete correction.
+  assert.match(output, /a\s*\+\s*b/, "Review must identify addition as the correction");
+  console.log("PASS: container returned a review identifying the correction a + b.");
+} finally {
+  // Also remove containers left running after a client-side timeout or failure.
+  spawnSync("docker", ["rm", "-f", name], { encoding: "utf8", timeout: 15_000 });
+}
