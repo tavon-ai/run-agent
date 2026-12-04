@@ -1,20 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { configuration, readOnly, run } from "../run.mjs";
+import { approveAll } from "@microsoft/copilot-sdk";
 
 const config = () => configuration(["reviewer", "Review this code"], {});
 
 test("defaults and overrides", () => {
-  assert.equal(config().model, "auto");
-  assert.equal(config().permissions, "read-only");
+  assert.equal(config().session.model, "auto");
+  assert.equal(config().session.permissions.onRequest, readOnly);
   assert.equal(config().timeout, 300000);
-  assert.equal(config().skillsDirectory, undefined);
-  assert.equal(configuration(["a", "b"], { SKILLS_DIR: "/custom/skills" }).skillsDirectory, "/custom/skills");
+  assert.equal(config().session.skills, undefined);
+  assert.deepEqual(configuration(["a", "b"], { SKILLS_DIR: "/custom/skills" }).session.skills,
+    { directories: ["/custom/skills"] });
   const custom = configuration(["editor", "Fix it"], { MODEL: "custom", PERMISSIONS: "all", TIMEOUT_MS: "1000", AGENTS_DIR: "/custom" });
-  assert.equal(custom.directory, "/custom");
+  assert.deepEqual(custom.session.agents, { directories: ["/custom"] });
   assert.equal(custom.timeout, 1000);
-  assert.equal(custom.model, "custom");
-  assert.equal(custom.permissions, "all");
+  assert.equal(custom.session.model, "custom");
+  assert.equal(custom.session.permissions.onRequest, approveAll);
 });
 
 test("Anthropic requires a key and explicit model; provider choice is explicit", () => {
@@ -26,7 +28,7 @@ test("Anthropic requires a key and explicit model; provider choice is explicit",
       PROVIDER: "anthropic", ANTHROPIC_API_KEY: "test-key", MODEL: model,
     }), /MODEL/);
   }
-  assert.equal(configuration(args, { ANTHROPIC_API_KEY: "test-key" }).provider, "copilot");
+  assert.equal(configuration(args, { ANTHROPIC_API_KEY: "test-key" }).session.inference, undefined);
 });
 
 test("invalid invocation fails early", () => {
@@ -71,7 +73,9 @@ function fakeClient(failAt, content = "Findings") {
 
 test("selects directory-discovered agent before sending prompt", async () => {
   const client = fakeClient();
-  assert.equal(await run(config(), client), "Findings");
+  const options = config();
+  assert.equal(await run(options, client), "Findings");
+  assert.equal(client.calls[0][1], options.session, "Pass SDK options through without remapping");
   assert.deepEqual(client.calls.map(([name]) => name), ["create", "select", "send", "stop"]);
   assert.deepEqual(client.calls[1][1], { name: "reviewer" });
   assert.equal(client.calls[0][1].permissions.onRequest, readOnly);
@@ -99,15 +103,14 @@ test("Anthropic config registers the provider and model with Copilot inference d
 
 test("passes optional skill discovery directories to the SDK", async () => {
   const client = fakeClient();
-  await run({ ...config(), skillsDirectory: "/app/skills" }, client);
+  await run(configuration(["reviewer", "Review"], { SKILLS_DIR: "/app/skills" }), client);
   assert.deepEqual(client.calls[0][1].skills, { directories: ["/app/skills"] });
 });
 
 test("all permissions is explicit opt-in", async () => {
-  const approve = () => ({ kind: "approve-once" });
   const client = fakeClient();
-  await run({ ...config(), permissions: "all" }, client, approve);
-  assert.equal(client.calls[0][1].permissions.onRequest, approve);
+  await run(configuration(["reviewer", "Review"], { PERMISSIONS: "all" }), client);
+  assert.equal(client.calls[0][1].permissions.onRequest, approveAll);
 });
 
 for (const stage of ["create", "select", "send"]) {

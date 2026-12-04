@@ -3,11 +3,8 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuration, run } from "../../run.mjs";
 
-async function review(prompt) {
-  const config = configuration(["reviewer", prompt]);
-  const { CopilotClient, approveAll } = await import("@microsoft/copilot-sdk");
-  // run() always stops this request's client, including on failure.
-  return run(config, new CopilotClient({ mode: "coding-agent" }), approveAll);
+function review(prompt) {
+  return run(configuration(["reviewer", prompt]));
 }
 
 export function createReviewerServer({ execute = review } = {}) {

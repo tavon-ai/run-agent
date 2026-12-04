@@ -1,6 +1,6 @@
 // Test-only entrypoint, mounted into /app by e2e.mjs. Observe real SDK events.
 import assert from "node:assert/strict";
-import { CopilotClient, approveAll } from "@microsoft/copilot-sdk";
+import { CopilotClient } from "@microsoft/copilot-sdk";
 import { configuration, run } from "./run.mjs";
 
 const events = [];
@@ -18,7 +18,7 @@ const config = configuration(["reviewer",
   "You must execute its bundled script, not just read the manifest. " +
   "Report the lifecycle hook and dependency pinning findings. Do not execute project scripts.",
 ]);
-const answer = await run(config, observedClient, approveAll);
+const answer = await run(config, observedClient);
 const skill = events.find((event) => event.type === "skill.invoked" && event.data.name === "dependency-review");
 assert.ok(skill, "Expected the dependency-review skill to be loaded/invoked");
 const calls = events.filter((event) => event.type === "tool.execution_start" &&
