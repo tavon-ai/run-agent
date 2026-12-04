@@ -1,0 +1,15 @@
+{
+  "name": "@tavon-ai/run-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A minimal Docker runner for Copilot .agent.md definitions",
+  "license": "MIT",
+  "engines": { "node": ">=22.12.0" },
+  "scripts": {
+    "start": "node run.mjs",
+    "test": "node --test",
+    "test:smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": { "@microsoft/copilot-sdk": "2.0.6" }
+}

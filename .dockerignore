@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!run.mjs
+!agents/
+!agents/**
+!scripts/
+!scripts/smoke.mjs
+!README.md
+!LICENSE
+!examples/
+!examples/custom-image/
+!examples/custom-image/agents/
+!examples/custom-image/agents/**
+!examples/custom-image/skills/
+!examples/custom-image/skills/**
