@@ -5,6 +5,8 @@
 !examples/
 !examples/reviewer/
 !examples/reviewer/reviewer.agent.md
+!examples/reviewer/skills/
+!examples/reviewer/skills/**
 !scripts/
 !scripts/smoke.mjs
 !README.md

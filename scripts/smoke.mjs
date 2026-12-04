@@ -15,6 +15,7 @@ try {
       providers: [{ name: "smoke", type: "openai", baseUrl: "http://127.0.0.1:1/v1", apiKey: "not-a-real-key" }],
     },
     agents: { directories: [resolve(process.env.AGENTS_DIR || fileURLToPath(new URL("../examples/reviewer", import.meta.url)))] },
+    skills: { directories: [resolve(process.env.SKILLS_DIR || fileURLToPath(new URL("../examples/reviewer/skills", import.meta.url)))] },
     hooks: { enableRepositoryHooks: false, enableHostHooks: false },
     permissions: { onRequest: readOnly },
   });

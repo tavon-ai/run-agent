@@ -16,11 +16,12 @@ RUN --mount=type=cache,id=run-agent-npm,target=/root/.npm,sharing=locked \
 
 COPY run.mjs ./
 COPY examples/reviewer/reviewer.agent.md ./agents/reviewer.agent.md
+COPY examples/reviewer/skills ./skills
 COPY scripts/smoke.mjs ./scripts/smoke.mjs
 COPY README.md LICENSE ./
 
 RUN mkdir /workspace && chown node:node /workspace
-ENV NODE_ENV=production AGENTS_DIR=/app/agents
+ENV NODE_ENV=production AGENTS_DIR=/app/agents SKILLS_DIR=/app/skills
 USER node
 WORKDIR /workspace
 ENTRYPOINT ["node", "/app/run.mjs"]

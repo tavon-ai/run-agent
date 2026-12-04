@@ -3,14 +3,14 @@
 [Back to README](../README.md)
 
 Start with [`examples/reviewer`](../examples/reviewer). It contains a single
-`reviewer.agent.md`, a Dockerfile, and a credentials template:
+`reviewer.agent.md`, a dependency-review skill, a Dockerfile, and a credentials template:
 
 ```sh
 cd examples/reviewer
 docker build -t reviewer .
 ```
 
-The Dockerfile copies only the agent into the runtime image. Other files in the
+The Dockerfile copies the agent and its skill into the runtime image. Other files in the
 example directory, including `.env`, are still sent in the build context. Keep
 credentials outside that directory when using a remote builder.
 
@@ -27,6 +27,34 @@ docker run --rm --env-file .env reviewer your-agent-name 'Your task'
 The base image includes a `reviewer` definition. Copying a file with the same name
 replaces it; copying files with other names leaves the bundled reviewer in place.
 Mounting a directory at `/app/agents`, by contrast, hides all bundled definitions.
+
+## Dependency-review skill
+
+The example bundles `skills/dependency-review/SKILL.md` and its
+`scripts/summarize.mjs`. The agent preloads the skill using
+`skills: ["dependency-review"]`; the Dockerfile sets `SKILLS_DIR=/app/skills`.
+This frontmatter field targets the SDK runtime, not every Copilot environment.
+
+To review a Node.js project with script execution, mount its files and opt into
+shell permissions:
+
+```sh
+docker run --rm --env-file .env -e PERMISSIONS=all \
+  -v "$PWD/project:/workspace:ro" \
+  reviewer reviewer 'Review the project in /workspace'
+```
+
+Keep credentials outside `project/`. The script parses the manifest without
+installing dependencies or executing lifecycle scripts. Its output provides
+review signals, not a vulnerability scan. `PERMISSIONS=all` broadly approves
+runtime permission requests, not only this script; use only with trusted workloads.
+Without it, the skill falls back to reading the manifest directly.
+
+Run the script independently from the repository root, without credentials:
+
+```sh
+node examples/reviewer/skills/dependency-review/scripts/summarize.mjs package.json
+```
 
 ## Additional dependencies
 

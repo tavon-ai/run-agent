@@ -21,20 +21,29 @@ runtime. SDK version `2.0.6` and the lockfile are pinned. Rebuild and test upgra
 ## Tests
 
 - `npm test`: configuration, permissions, SDK orchestration with a fake client,
-  and failure cleanup.
+  failure cleanup, and a subprocess test of the bundled dependency-review script.
 - `npm run test:smoke`: starts the real embedded runtime, discovers `reviewer`,
   selects it over RPC, and checks the active agent. Uses a dummy BYOK endpoint;
   makes no inference request and needs no credentials.
-- `npm run test:e2e`: opt-in **billable Anthropic request**. Loads
+- `npm run test:e2e`: opt-in **billable Anthropic requests**. Loads
   `ANTHROPIC_API_KEY` and an explicit `MODEL` from `.env` or the environment,
-  builds the runtime and a derived image from `examples/reviewer`, runs
-  its bundled `reviewer` without an agent volume, and checks that the review corrects
-  `a - b` to `a + b`. The script always selects Anthropic. It forwards the key
-  only at runtime, mounts no project files, and removes the container afterward.
-  Build timeout: ten minutes; container-command timeout: three minutes.
+  then builds the runtime and a derived image from `examples/reviewer`.
+  It tests the bundled reviewer without an agent-definition volume:
+  1. Reviews a buggy function and checks the correction `a + b`.
+  2. Reviews a temporary Node.js manifest using the dependency-review skill.
+     Real SDK events must show skill invocation, a shell call to the bundled
+     `summarize.mjs`, and successful output containing the unique fixture name.
+     The answer must report the lifecycle hook and unpinned dependency.
 
-The E2E assertion checks a concrete correction, not exact prose. It covers
-inference/output, not tool execution or skill loading, and is not part of CI.
+The second case mounts only a generated fixture (read-only) and a test-only SDK
+observer. It explicitly enables `PERMISSIONS=all` for shell execution; it does
+not change the runner's default policy. The manifest is checked for changes.
+No host project or `.env` is mounted. Credentials are forwarded only at runtime.
+Containers and fixtures are removed after success or failure.
+
+Build timeout: ten minutes per image; container-command timeouts: three minutes
+for the simple review and four for the skill test. Assertions don't require exact
+model prose. The E2E suite always selects Anthropic and is not part of CI.
 
 CI runs tests, host smoke, a Docker build, `--help`, and smoke inside Docker.
 The publishing workflow runs tests and host smoke before its multi-platform build;

@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuration } from "../run.mjs";
 
@@ -34,6 +36,7 @@ const testDockerfile = exampleDockerfile.replace(/^FROM .+$/m, `FROM ${baseImage
 docker([
   "build", "-f", "-", "-t", image, "examples/reviewer",
 ], 600_000, testDockerfile);
+let fixture;
 try {
   console.log("Running authenticated Anthropic review (billable API request)...");
   const output = docker([
@@ -48,7 +51,31 @@ try {
   // Avoid exact prose matching while requiring a concrete correction.
   assert.match(output, /a\s*\+\s*b/, "Review must identify addition as the correction");
   console.log("PASS: container returned a review identifying the correction a + b.");
+
+  fixture = mkdtempSync(join(tmpdir(), "run-agent-e2e-"));
+  chmodSync(fixture, 0o755); // The non-root container user must be able to read it.
+  env.E2E_FIXTURE_NAME = `e2e-fixture-${randomUUID()}`;
+  const manifest = JSON.stringify({
+    name: env.E2E_FIXTURE_NAME,
+    scripts: { postinstall: "echo E2E_LIFECYCLE_MUST_NOT_RUN; exit 97" },
+    dependencies: { "e2e-pinned": "1.2.3", "e2e-ranged": "^1.0.0" },
+  }, null, 2);
+  writeFileSync(join(fixture, "package.json"), manifest, { mode: 0o644 });
+  console.log("Running authenticated skill-execution test (billable API requests)...");
+  const skillOutput = docker([
+    "run", "--rm", "--init", "--name", name,
+    "--cap-drop=ALL", "--security-opt=no-new-privileges",
+    "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
+    "-e", "E2E_FIXTURE_NAME", "-e", "PERMISSIONS=all", "-e", "TIMEOUT_MS=180000",
+    "-v", `${fixture}:/workspace:ro`,
+    "-v", `${join(root, "scripts/e2e-skill.mjs")}:/app/e2e-skill.mjs:ro`,
+    "--entrypoint", "node", image, "/app/e2e-skill.mjs",
+  ], 240_000);
+  assert.match(skillOutput, /PASS: SDK events confirm/);
+  assert.equal(readFileSync(join(fixture, "package.json"), "utf8"), manifest);
+  console.log(skillOutput.trim());
 } finally {
   // Also remove containers left running after a client-side timeout or failure.
   spawnSync("docker", ["rm", "-f", name], { encoding: "utf8", timeout: 15_000 });
+  if (fixture) rmSync(fixture, { recursive: true, force: true });
 }
