@@ -1,6 +1,7 @@
 // Exercise the real embedded runtime without a token or a model request.
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { CopilotClient } from "@microsoft/copilot-sdk";
 import { readOnly } from "../run.mjs";
 
@@ -13,7 +14,7 @@ try {
       defaultProvider: "smoke",
       providers: [{ name: "smoke", type: "openai", baseUrl: "http://127.0.0.1:1/v1", apiKey: "not-a-real-key" }],
     },
-    agents: { directories: [fileURLToPath(new URL("../agents", import.meta.url))] },
+    agents: { directories: [resolve(process.env.AGENTS_DIR || fileURLToPath(new URL("../examples/reviewer", import.meta.url)))] },
     hooks: { enableRepositoryHooks: false, enableHostHooks: false },
     permissions: { onRequest: readOnly },
   });

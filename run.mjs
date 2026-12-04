@@ -10,7 +10,7 @@ Environment:
   PROVIDER             copilot (default) or anthropic
   COPILOT_GITHUB_TOKEN  GitHub token with Copilot access (copilot provider)
   ANTHROPIC_API_KEY    Anthropic API key (anthropic provider; runtime only)
-  AGENTS_DIR           Agent definitions (default: ./agents beside run.mjs)
+  AGENTS_DIR           Agent definitions (default: ./examples/reviewer; /app/agents in Docker)
   SKILLS_DIR           Optional directory containing skill bundles
   MODEL                Model identifier (default: auto; required for anthropic)
   PERMISSIONS          read-only (default) or all (trusted agents only)
@@ -43,7 +43,7 @@ export function configuration(args, env = process.env) {
     provider,
     apiKey: provider === "anthropic" ? env.ANTHROPIC_API_KEY : undefined,
     agent: args[0], prompt: args[1], permissions, timeout,
-    directory: resolve(env.AGENTS_DIR || fileURLToPath(new URL("./agents", import.meta.url))),
+    directory: resolve(env.AGENTS_DIR || fileURLToPath(new URL("./examples/reviewer", import.meta.url))),
     skillsDirectory: env.SKILLS_DIR ? resolve(env.SKILLS_DIR) : undefined,
     model: env.MODEL || "auto",
   };

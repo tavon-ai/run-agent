@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { configuration } from "../run.mjs";
 
@@ -9,12 +10,13 @@ const env = { ...process.env, PROVIDER: "anthropic" };
 // Validate before building anything. Never print the configuration or API key.
 configuration(["reviewer", "e2e"], env);
 const root = fileURLToPath(new URL("../", import.meta.url));
-const image = "run-agent:e2e";
+const baseImage = "run-agent:e2e";
+const image = "run-agent:packaged-e2e";
 const name = `run-agent-e2e-${randomUUID()}`;
 const redact = (text) => text.split(env.ANTHROPIC_API_KEY).join("[REDACTED]");
-function docker(args, timeout) {
+function docker(args, timeout, input) {
   const result = spawnSync("docker", args, {
-    cwd: root, env, encoding: "utf8", timeout, maxBuffer: 10 * 1024 * 1024,
+    cwd: root, env, input, encoding: "utf8", timeout, maxBuffer: 10 * 1024 * 1024,
   });
   if (result.error || result.status !== 0) {
     throw new Error(redact(`Docker command failed: ${result.error?.message || result.status}\n${result.stdout || ""}\n${result.stderr || ""}`));
@@ -22,8 +24,16 @@ function docker(args, timeout) {
   return result.stdout;
 }
 
-console.log("Building Docker image (no credentials passed to the build)...");
-docker(["build", "-t", image, "."], 600_000);
+console.log("Building runtime image (no credentials passed to the build)...");
+docker(["build", "-t", baseImage, "."], 600_000);
+console.log("Packaging the example agent into its own image...");
+// Use the runtime under test without adding test-only options to the example.
+const exampleDockerfile = readFileSync(new URL("../examples/reviewer/Dockerfile", import.meta.url), "utf8");
+assert.match(exampleDockerfile, /^FROM ghcr\.io\/tavon-ai\/run-agent:[^\s]+$/m);
+const testDockerfile = exampleDockerfile.replace(/^FROM .+$/m, `FROM ${baseImage}`);
+docker([
+  "build", "-f", "-", "-t", image, "examples/reviewer",
+], 600_000, testDockerfile);
 try {
   console.log("Running authenticated Anthropic review (billable API request)...");
   const output = docker([

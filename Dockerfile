@@ -15,12 +15,12 @@ RUN --mount=type=cache,id=run-agent-npm,target=/root/.npm,sharing=locked \
     && node -e 'const p = `${process.platform}-${process.arch}`; require("node:fs").accessSync(`node_modules/@microsoft/copilot-sdk-${p}/prebuilds/${p}/runtime.node`)'
 
 COPY run.mjs ./
-COPY agents ./agents
+COPY examples/reviewer/reviewer.agent.md ./agents/reviewer.agent.md
 COPY scripts/smoke.mjs ./scripts/smoke.mjs
 COPY README.md LICENSE ./
 
 RUN mkdir /workspace && chown node:node /workspace
-ENV NODE_ENV=production
+ENV NODE_ENV=production AGENTS_DIR=/app/agents
 USER node
 WORKDIR /workspace
 ENTRYPOINT ["node", "/app/run.mjs"]
