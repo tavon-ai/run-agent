@@ -75,6 +75,7 @@ The CLI takes an agent name and prompt, prints the answer, and exits.
 
 - [Providers, configuration, and permissions](docs/configuration.md)
 - [Development, tests, and releases](docs/development.md)
+- [Container integration and runtime compatibility tests](docs/container-integration.md)
 
 ## License
 

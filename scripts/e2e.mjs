@@ -62,26 +62,29 @@ try {
 
   fixture = mkdtempSync(join(tmpdir(), "run-agent-e2e-"));
   chmodSync(fixture, 0o755); // The non-root container user must be able to read it.
-  env.E2E_FIXTURE_NAME = `e2e-fixture-${randomUUID()}`;
+  const fixtureName = `e2e-fixture-${randomUUID()}`;
   const manifest = JSON.stringify({
-    name: env.E2E_FIXTURE_NAME,
+    name: fixtureName,
     scripts: { postinstall: "echo E2E_LIFECYCLE_MUST_NOT_RUN; exit 97" },
     dependencies: { "e2e-pinned": "1.2.3", "e2e-ranged": "^1.0.0" },
   }, null, 2);
   writeFileSync(join(fixture, "package.json"), manifest, { mode: 0o644 });
-  console.log("Running authenticated skill-execution test (billable API requests)...");
+  console.log("Running authenticated packaged dependency review (billable API requests)...");
   const skillOutput = docker([
     "run", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "E2E_FIXTURE_NAME", "-e", "PERMISSIONS=all", "-e", "TIMEOUT_MS=180000",
+    "-e", "PERMISSIONS=all", "-e", "TIMEOUT_MS=180000",
     "-v", `${fixture}:/workspace:ro`,
-    "-v", `${join(root, "scripts/e2e-skill.mjs")}:/app/e2e-skill.mjs:ro`,
-    "--entrypoint", "node", image, "/app/e2e-skill.mjs",
+    "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
+    "Review the Node.js project in /workspace using the dependency-review skill and its bundled script. " +
+    "Report the project name, lifecycle hook, and dependency pinning findings. Do not execute project scripts.",
   ], 240_000);
-  assert.match(skillOutput, /PASS: SDK events confirm/);
+  assert.ok(skillOutput.includes(fixtureName), "Review must identify the project from the mounted manifest");
+  assert.match(skillOutput, /postinstall/i);
+  assert.match(skillOutput, /e2e-ranged/);
   assert.equal(readFileSync(join(fixture, "package.json"), "utf8"), manifest);
-  console.log(skillOutput.trim());
+  console.log("PASS: production CLI returned the mounted project's dependency-review findings.");
 
   console.log("Running authenticated HTTP review (billable API request)...");
   docker([

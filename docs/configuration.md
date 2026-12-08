@@ -29,6 +29,9 @@ MODEL=your-anthropic-model-id
 
 Requires an API key and an explicit [model ID](https://platform.claude.com/docs/en/about-claude/models/overview).
 No Copilot subscription is needed. A Claude subscription does not cover API usage.
+For an Anthropic-compatible gateway or local endpoint, set `ANTHROPIC_BASE_URL`.
+It must be an HTTP(S) URL without embedded credentials, query, or fragment.
+The configured API key is sent to that endpoint, so only use trusted gateways.
 
 ## Environment variables
 
@@ -37,6 +40,7 @@ No Copilot subscription is needed. A Claude subscription does not cover API usag
 | `PROVIDER` | `copilot` | `copilot` or `anthropic` |
 | `COPILOT_GITHUB_TOKEN` | — | Copilot token |
 | `ANTHROPIC_API_KEY` | — | Anthropic API key |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic-compatible API endpoint |
 | `MODEL` | `auto` | Model ID; Anthropic requires an explicit ID |
 | `AGENTS_DIR` | `/app/agents` in Docker | Agent definitions |
 | `SKILLS_DIR` | `/app/skills` in Docker | Skill bundles |

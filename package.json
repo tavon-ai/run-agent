@@ -8,8 +8,9 @@
   "engines": { "node": ">=22.12.0" },
   "scripts": {
     "start": "node --env-file-if-exists=.env run.mjs",
-    "test": "node --test",
-    "test:smoke": "node scripts/smoke.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:integration": "node --test integration/container.test.mjs",
+    "test:all": "npm test && npm run test:integration",
     "test:e2e": "node --env-file-if-exists=.env scripts/e2e.mjs"
   },
   "dependencies": { "@microsoft/copilot-sdk": "2.0.6" }

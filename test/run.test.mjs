@@ -41,6 +41,17 @@ test("invalid invocation fails early", () => {
   assert.throws(() => configuration(["a", "b"], { PERMISSIONS: "yes" }), /PERMISSIONS/);
 });
 
+test("Anthropic endpoints default to public API and support validated proxy URLs", () => {
+  const env = { PROVIDER: "anthropic", ANTHROPIC_API_KEY: "test-key", MODEL: "claude-test" };
+  const endpoint = (extra = {}) => configuration(["reviewer", "Review"], { ...env, ...extra }).session.inference.providers[0].baseUrl;
+  assert.equal(endpoint(), "https://api.anthropic.com");
+  assert.equal(endpoint({ ANTHROPIC_BASE_URL: "http://127.0.0.1:8080/" }), "http://127.0.0.1:8080");
+  assert.equal(endpoint({ ANTHROPIC_BASE_URL: "https://proxy.example/anthropic/" }), "https://proxy.example/anthropic");
+  for (const url of ["bad", "file:///tmp/api", "ftp://example.com", "https://user:pass@example.com", "https://example.com?token=x", "https://example.com/#fragment"]) {
+    assert.throws(() => endpoint({ ANTHROPIC_BASE_URL: url }), /ANTHROPIC_BASE_URL/);
+  }
+});
+
 test("read-only fails closed for non-read and unknown permissions", () => {
   assert.equal(readOnly({ kind: "read" }).kind, "approve-once");
   for (const kind of ["write", "shell", "mcp", "url", "hook", "unknown"]) {

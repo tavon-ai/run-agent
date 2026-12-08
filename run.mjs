@@ -10,6 +10,7 @@ export function readOnly(request) {
   return { kind: request.kind === "read" ? "approve-once" : "denied-interactively-by-user" };
 }
 
+// currentl supports only copilot and anthropic providers
 export function configuration(args, env = process.env) {
   if (args.length !== 2 || args.some((arg) => !arg.trim())) throw new Error(usage);
   const provider = env.PROVIDER || "copilot";
@@ -18,9 +19,18 @@ export function configuration(args, env = process.env) {
   if (!["copilot", "anthropic"].includes(provider)) throw new Error("PROVIDER must be copilot or anthropic");
   if (!["read-only", "all"].includes(permissions)) throw new Error("PERMISSIONS must be read-only or all");
   if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new Error("TIMEOUT_MS must be a positive safe integer");
+  let anthropicBaseUrl = "https://api.anthropic.com";
   if (provider === "anthropic") {
     if (!env.ANTHROPIC_API_KEY?.trim()) throw new Error("ANTHROPIC_API_KEY is required for PROVIDER=anthropic");
     if (!env.MODEL?.trim() || env.MODEL === "auto") throw new Error("MODEL must be an explicit Anthropic model ID for PROVIDER=anthropic");
+    if (env.ANTHROPIC_BASE_URL) {
+      let url;
+      try { url = new URL(env.ANTHROPIC_BASE_URL); } catch { /* Report the configuration key below. */ }
+      if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.search || url.hash) {
+        throw new Error("ANTHROPIC_BASE_URL must be an HTTP(S) URL without credentials, query, or fragment");
+      }
+      anthropicBaseUrl = url.href.replace(/\/+$/, "");
+    }
   }
   return {
     agent: args[0], prompt: args[1], timeout,
@@ -32,7 +42,7 @@ export function configuration(args, env = process.env) {
           defaultProvider: "anthropic",
           providers: [{
             name: "anthropic", type: "anthropic",
-            baseUrl: "https://api.anthropic.com", apiKey: env.ANTHROPIC_API_KEY,
+            baseUrl: anthropicBaseUrl, apiKey: env.ANTHROPIC_API_KEY,
           }],
           models: [{ id: env.MODEL, provider: "anthropic" }],
         },
