@@ -39,18 +39,21 @@ Bodies are limited to 1 MiB. Agent failures return HTTP 500. The endpoint has no
 
 ## Review project files
 
-To let the agent run the bundled manifest-summary script, mount a Node.js project
-and enable shell permissions:
+The manifest explicitly declares `execute` and `approval.default: allow`, so the
+bundled manifest-summary script runs without prompts. Mount a Node.js project:
 
 ```sh
 docker run --rm --init --env-file .env -p 8080:8080 \
-  -e PERMISSIONS=all -v "$PWD/project:/workspace:ro" reviewer
+  -v "$PWD/project:/workspace:ro" reviewer
 ```
 
 Send `{"prompt":"Review the project in /workspace"}` to `/run`. Keep credentials
 outside `project/`. The script parses the manifest; it does not install dependencies
-or run lifecycle scripts. Without shell permissions, the skill falls back to reading
-it directly. See [permissions](../../docs/configuration.md#permissions).
+or run lifecycle scripts. The SDK approval policy is not a sandbox: `execute`
+can access any process-available files and networks. Scope mounts, credentials,
+and network policy. See [configuration](../../docs/configuration.md) for approval settings.
+Set `RUNTIME` to `claude` or `copilot`, unless the agent definition sets `runtime`;
+the same manifest and bundles are used on both.
 
 ## Deploy remotely
 

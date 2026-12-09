@@ -7,10 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuration } from "../run.mjs";
+import { loadAgent } from "../agent.mjs";
 
 const env = { ...process.env, PROVIDER: "anthropic" };
 // Validate before building anything. Never print the configuration or API key.
-configuration(["reviewer", "e2e"], env);
+const config = configuration(["reviewer", "e2e"], env, (_agents, name, _skills, settings) => loadAgent(
+  fileURLToPath(new URL("../examples/reviewer", import.meta.url)), name,
+  fileURLToPath(new URL("../examples/reviewer/skills", import.meta.url)), settings));
+// Pass the resolved runtime, whether defined by the agent or the environment.
+const runtimeArgs = ["-e", `RUNTIME=${config.runtime}`];
 const root = fileURLToPath(new URL("../", import.meta.url));
 const baseImage = "run-agent:e2e";
 const image = "run-agent:packaged-e2e";
@@ -33,13 +38,13 @@ docker([
   'import assert from "node:assert/strict"; import fs from "node:fs"; ' +
   'assert.deepEqual(fs.readdirSync("/app/agents"), []); ' +
   'assert.deepEqual(fs.readdirSync("/app/skills"), []); ' +
-  'assert.equal(process.env.SKILLS_DIR, "/app/skills");',
+  'assert.ok(fs.statSync("/var/lib/run-agent").isDirectory());',
 ], 30_000);
 console.log("PASS: base image contains no agent definitions or skills.");
 console.log("Packaging the example agent into its own image...");
 // Use the runtime under test without adding test-only options to the example.
 const exampleDockerfile = readFileSync(new URL("../examples/reviewer/Dockerfile", import.meta.url), "utf8");
-assert.match(exampleDockerfile, /^FROM ghcr\.io\/tavon-ai\/run-agent:[^\s]+$/m);
+assert.match(exampleDockerfile, /^FROM ghcr\.io\/tavon-ai\/run-agent:latest$/m);
 const testDockerfile = exampleDockerfile.replace(/^FROM .+$/m, `FROM ${baseImage}`);
 docker([
   "build", "-f", "-", "-t", image, "examples/reviewer",
@@ -51,7 +56,7 @@ try {
     "run", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "TIMEOUT_MS=120000", "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
+    ...runtimeArgs, "-e", "TIMEOUT_MS=120000", "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
     "Review this JavaScript function for correctness: function add(a, b) { return a - b; } " +
     "Explain the bug and show the corrected return expression. Do not use tools.",
   ], 180_000);
@@ -62,33 +67,36 @@ try {
 
   fixture = mkdtempSync(join(tmpdir(), "run-agent-e2e-"));
   chmodSync(fixture, 0o755); // The non-root container user must be able to read it.
-  env.E2E_FIXTURE_NAME = `e2e-fixture-${randomUUID()}`;
+  const fixtureName = `e2e-fixture-${randomUUID()}`;
   const manifest = JSON.stringify({
-    name: env.E2E_FIXTURE_NAME,
+    name: fixtureName,
     scripts: { postinstall: "echo E2E_LIFECYCLE_MUST_NOT_RUN; exit 97" },
     dependencies: { "e2e-pinned": "1.2.3", "e2e-ranged": "^1.0.0" },
   }, null, 2);
   writeFileSync(join(fixture, "package.json"), manifest, { mode: 0o644 });
-  console.log("Running authenticated skill-execution test (billable API requests)...");
+  console.log("Running authenticated packaged dependency review (billable API requests)...");
   const skillOutput = docker([
     "run", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "E2E_FIXTURE_NAME", "-e", "PERMISSIONS=all", "-e", "TIMEOUT_MS=180000",
-    "-v", `${fixture}:/workspace:ro`,
-    "-v", `${join(root, "scripts/e2e-skill.mjs")}:/app/e2e-skill.mjs:ro`,
-    "--entrypoint", "node", image, "/app/e2e-skill.mjs",
+    "-e", "TIMEOUT_MS=180000",
+    ...runtimeArgs, "-v", `${fixture}:/workspace:ro`,
+    "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
+    "Review the Node.js project in /workspace using the dependency-review skill and its bundled script. " +
+    "Report the project name, lifecycle hook, and dependency pinning findings. Do not execute project scripts.",
   ], 240_000);
-  assert.match(skillOutput, /PASS: SDK events confirm/);
+  assert.ok(skillOutput.includes(fixtureName), "Review must identify the project from the mounted manifest");
+  assert.match(skillOutput, /postinstall/i);
+  assert.match(skillOutput, /e2e-ranged/);
   assert.equal(readFileSync(join(fixture, "package.json"), "utf8"), manifest);
-  console.log(skillOutput.trim());
+  console.log("PASS: production CLI returned the mounted project's dependency-review findings.");
 
   console.log("Running authenticated HTTP review (billable API request)...");
   docker([
     "run", "-d", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "TIMEOUT_MS=120000", "-p", "127.0.0.1::8080", image,
+    ...runtimeArgs, "-e", "TIMEOUT_MS=120000", "-p", "127.0.0.1::8080", image,
   ], 30_000);
   const port = docker(["port", name, "8080/tcp"], 15_000).trim().split(":").at(-1);
   const url = `http://127.0.0.1:${port}`;

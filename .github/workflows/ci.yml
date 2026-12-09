@@ -8,6 +8,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,10 +17,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run test:smoke
+      - run: npm run test:capabilities
       - run: docker build -t run-agent:test .
-      - run: docker run --rm run-agent:test --help
-      - run: |
-          docker run --rm --init --entrypoint node \
-            --mount "type=bind,source=$PWD/scripts/smoke.mjs,target=/app/scripts/smoke.mjs,readonly" \
-            run-agent:test /app/scripts/smoke.mjs
+      - name: Packaged runner compatibility (local inference and MCP only)
+        env:
+          RUN_AGENT_TEST_IMAGE: run-agent:test
+        run: npm run test:integration

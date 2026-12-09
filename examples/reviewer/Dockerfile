@@ -1,4 +1,4 @@
-FROM ghcr.io/tavon-ai/run-agent:0.1.0
+FROM ghcr.io/tavon-ai/run-agent:latest
 COPY reviewer.agent.md /app/agents/reviewer.agent.md
 COPY skills /app/skills
 COPY server.mjs /app/examples/reviewer/server.mjs
