@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { randomUUID } from "node:crypto";
 
 // Anthropic wire-protocol fixture. Both the CLI and HTTP service use their real
 // production provider configuration; no SDK hooks or methods are replaced.
@@ -9,7 +10,13 @@ export async function inferenceServer({ host = "127.0.0.1" } = {}) {
   let responder;
   const server = createServer(async (request, response) => {
     try {
-      if (!request.url.endsWith("/messages")) {
+      if (request.url.includes("/models")) {
+        const id = decodeURIComponent(request.url.split("/models/")[1]?.split("?")[0] || "claude-fixture");
+        const model = { id, type: "model", display_name: "Fixture", created_at: "2025-01-01T00:00:00Z" };
+        response.writeHead(200, { "Content-Type": "application/json" }).end(JSON.stringify(request.url.includes("/models/") ? model : { data: [model], has_more: false, first_id: id, last_id: id }));
+        return;
+      }
+      if (!request.url.split("?")[0].endsWith("/messages")) {
         response.writeHead(404).end();
         return;
       }
@@ -22,7 +29,7 @@ export async function inferenceServer({ host = "127.0.0.1" } = {}) {
         response.writeHead(reply.status, { "Content-Type": "application/json" }).end(JSON.stringify(reply.body));
         return;
       }
-      const message = { id: "msg_fixture", type: "message", role: "assistant", model: payload.model,
+      const message = { id: `msg_${randomUUID()}`,  type: "message", role: "assistant", model: payload.model,
         content: reply, stop_reason: reply.some((b) => b.type === "tool_use") ? "tool_use" : "end_turn",
         stop_sequence: null, usage: { input_tokens: 10, output_tokens: 5 } };
       if (!payload.stream) {
@@ -62,7 +69,7 @@ export async function inferenceServer({ host = "127.0.0.1" } = {}) {
 }
 
 export const textReply = (text = "INTEGRATION_OK") => [{ type: "text", text }];
-export const callTool = (name, input) => [{ type: "tool_use", id: "call_fixture", name, input }];
+export const callTool = (name, input) => [{ type: "tool_use", id: `call_${randomUUID()}`, name, input }];
 export const toolNames = (request) => (request.tools ?? []).map((tool) => tool.name).sort();
 export const instructions = (request) => typeof request.system === "string" ? request.system
   : (request.system ?? []).map((block) => block.text ?? "").join("\n");

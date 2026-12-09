@@ -8,10 +8,12 @@ description: Inspect a Node.js package manifest for dependency and lifecycle-scr
 When reviewing a Node.js project, locate its package.json and run:
 
 ```sh
-node /app/skills/dependency-review/scripts/summarize.mjs /workspace/package.json
+node <skill-directory>/scripts/summarize.mjs /workspace/package.json
 ```
 
-Replace the manifest argument with the actual path, shell-quoted if necessary.
+Replace `<skill-directory>` with the absolute directory containing this SKILL.md
+(as provided by the runtime), not the project working directory. Replace the
+manifest argument with the actual path. Shell-quote both paths as necessary.
 The script parses JSON as data; it does not install dependencies, execute package
 scripts, modify files, or make network requests. Do not run npm install, npm run,
 or any commands from the repository under review.

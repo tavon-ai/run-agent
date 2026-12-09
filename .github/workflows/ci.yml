@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:capabilities
       - run: docker build -t run-agent:test .
       - name: Packaged runner compatibility (local inference and MCP only)
         env:

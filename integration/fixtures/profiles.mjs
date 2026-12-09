@@ -52,10 +52,13 @@ export function profiles(remoteUrl) {
   for (const [name, tools] of [["mcp-wildcard", ["fixture/*"]], ["mcp-hidden", ["read"]]]) {
     definitions[name] = { ...definitions["mcp-http"], tools };
   }
+  for (const [name, definition] of Object.entries(definitions)) {
+    if (name !== "filename") definition.name ??= name;
+  }
   return definitions;
 }
 
 export function agentFile({ body = "CONTAINER_AGENT_INSTRUCTIONS", ...frontmatter }) {
   // JSON is a valid YAML representation; csv below additionally tests authored YAML.
-  return `---\n${JSON.stringify({ description: "Container integration fixture", ...frontmatter })}\n---\n${body}`;
+  return `---\n${JSON.stringify({ description: "Container integration fixture", approval: { default: "allow" }, ...frontmatter })}\n---\n${body}`;
 }

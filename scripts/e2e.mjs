@@ -7,10 +7,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuration } from "../run.mjs";
+import { loadAgent } from "../agent.mjs";
 
 const env = { ...process.env, PROVIDER: "anthropic" };
 // Validate before building anything. Never print the configuration or API key.
-configuration(["reviewer", "e2e"], env);
+const config = configuration(["reviewer", "e2e"], env, (_agents, name, _skills, settings) => loadAgent(
+  fileURLToPath(new URL("../examples/reviewer", import.meta.url)), name,
+  fileURLToPath(new URL("../examples/reviewer/skills", import.meta.url)), settings));
+// Pass the resolved runtime, whether defined by the agent or the environment.
+const runtimeArgs = ["-e", `RUNTIME=${config.runtime}`];
 const root = fileURLToPath(new URL("../", import.meta.url));
 const baseImage = "run-agent:e2e";
 const image = "run-agent:packaged-e2e";
@@ -33,13 +38,13 @@ docker([
   'import assert from "node:assert/strict"; import fs from "node:fs"; ' +
   'assert.deepEqual(fs.readdirSync("/app/agents"), []); ' +
   'assert.deepEqual(fs.readdirSync("/app/skills"), []); ' +
-  'assert.equal(process.env.SKILLS_DIR, "/app/skills");',
+  'assert.ok(fs.statSync("/var/lib/run-agent").isDirectory());',
 ], 30_000);
 console.log("PASS: base image contains no agent definitions or skills.");
 console.log("Packaging the example agent into its own image...");
 // Use the runtime under test without adding test-only options to the example.
 const exampleDockerfile = readFileSync(new URL("../examples/reviewer/Dockerfile", import.meta.url), "utf8");
-assert.match(exampleDockerfile, /^FROM ghcr\.io\/tavon-ai\/run-agent:[^\s]+$/m);
+assert.match(exampleDockerfile, /^FROM ghcr\.io\/tavon-ai\/run-agent:latest$/m);
 const testDockerfile = exampleDockerfile.replace(/^FROM .+$/m, `FROM ${baseImage}`);
 docker([
   "build", "-f", "-", "-t", image, "examples/reviewer",
@@ -51,7 +56,7 @@ try {
     "run", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "TIMEOUT_MS=120000", "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
+    ...runtimeArgs, "-e", "TIMEOUT_MS=120000", "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
     "Review this JavaScript function for correctness: function add(a, b) { return a - b; } " +
     "Explain the bug and show the corrected return expression. Do not use tools.",
   ], 180_000);
@@ -74,8 +79,8 @@ try {
     "run", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "PERMISSIONS=all", "-e", "TIMEOUT_MS=180000",
-    "-v", `${fixture}:/workspace:ro`,
+    "-e", "TIMEOUT_MS=180000",
+    ...runtimeArgs, "-v", `${fixture}:/workspace:ro`,
     "--entrypoint", "node", image, "/app/run.mjs", "reviewer",
     "Review the Node.js project in /workspace using the dependency-review skill and its bundled script. " +
     "Report the project name, lifecycle hook, and dependency pinning findings. Do not execute project scripts.",
@@ -91,7 +96,7 @@ try {
     "run", "-d", "--rm", "--init", "--name", name,
     "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "-e", "PROVIDER=anthropic", "-e", "ANTHROPIC_API_KEY", "-e", "MODEL",
-    "-e", "TIMEOUT_MS=120000", "-p", "127.0.0.1::8080", image,
+    ...runtimeArgs, "-e", "TIMEOUT_MS=120000", "-p", "127.0.0.1::8080", image,
   ], 30_000);
   const port = docker(["port", name, "8080/tcp"], 15_000).trim().split(":").at(-1);
   const url = `http://127.0.0.1:${port}`;

@@ -2,5 +2,8 @@
 !package.json
 !package-lock.json
 !run.mjs
+!agent.mjs
+!runtimes/
+!runtimes/*.mjs
 !README.md
 !LICENSE

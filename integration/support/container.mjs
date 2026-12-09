@@ -57,10 +57,12 @@ export class Containers {
       for (const dir of ["agents", "skills/fixture-skill", "fixtures"]) await mkdir(join(context, dir), { recursive: true });
       this.definitions = profiles(`http://host.docker.internal:${this.mcp.port}`);
       for (const [name, definition] of Object.entries(this.definitions)) {
-        await writeFile(join(context, "agents", `${name}.agent.md`), agentFile(definition));
+        await mkdir(join(context, "profiles", name), { recursive: true });
+        await writeFile(join(context, "profiles", name, `${name}.agent.md`), agentFile(definition));
       }
-      await writeFile(join(context, "agents/plain.md"), agentFile({ tools: ["read"], body: "PLAIN_MD_INSTRUCTIONS" }));
-      await writeFile(join(context, "agents/csv.agent.md"), "---\ndescription: Authored YAML\ntools: read, search\n---\nCSV_INSTRUCTIONS");
+      await writeFile(join(context, "agents", "reviewer.agent.md"), agentFile(this.definitions.reviewer));
+      await mkdir(join(context, "profiles", "plain"));
+      await writeFile(join(context, "profiles/plain/plain.md"), agentFile({ name: "plain", tools: ["read"], body: "PLAIN_MD_INSTRUCTIONS" }));
       await writeFile(join(context, "skills/fixture-skill/SKILL.md"),
         "---\nname: fixture-skill\ndescription: Fixture skill for integration tests\n---\nSKILL_BODY_LOADED\n");
       await cp(join(repository, "examples/reviewer/skills/dependency-review"), join(context, "skills/dependency-review"), { recursive: true });
@@ -68,7 +70,7 @@ export class Containers {
         await copyFile(join(repository, "integration/fixtures", name), join(context, "fixtures", name));
       }
       await copyFile(join(repository, "examples/reviewer/server.mjs"), join(context, "server.mjs"));
-      await writeFile(join(context, "Dockerfile"), `FROM ${this.base}\nCOPY agents /app/agents\nCOPY skills /app/skills\nCOPY fixtures /app/fixtures\nCOPY server.mjs /app/examples/reviewer/server.mjs\n`);
+      await writeFile(join(context, "Dockerfile"), `FROM ${this.base}\nCOPY agents /app/agents\nCOPY profiles /app/profiles\nCOPY skills /app/skills\nCOPY fixtures /app/fixtures\nCOPY server.mjs /app/examples/reviewer/server.mjs\n`);
       this.image = `${this.id}:packaged`;
       this.ownedImages.push(this.image);
       await this.checked(["build", "-t", this.image, context], { timeout: 120_000 });
@@ -85,21 +87,24 @@ export class Containers {
     await writeFile(join(directory, "input.txt"), "WORKSPACE_READ_RESULT");
     return directory;
   }
-  options(name, { env = {}, workspace, image = this.image, entrypoint } = {}) {
-    const settings = { PROVIDER: "anthropic", MODEL: "claude-fixture", ANTHROPIC_API_KEY: "fixture-not-a-secret",
+  options(name, { env = {}, workspace, agents, image = this.image, entrypoint } = {}) {
+    const settings = { RUNTIME: "copilot", PROVIDER: "anthropic", MODEL: "claude-fixture", ANTHROPIC_API_KEY: "fixture-not-a-secret",
       ANTHROPIC_BASE_URL: `http://host.docker.internal:${this.inference.port}`, TIMEOUT_MS: "15000",
       COPILOT_MCP_FIXTURE_VALUE: "container-env-value", ...env };
     return ["--rm", "--init", "--name", name, "--cap-drop=ALL", "--security-opt=no-new-privileges",
       "--add-host", "host.docker.internal:host-gateway",
       ...Object.entries(settings).flatMap(([key, value]) => ["-e", `${key}=${value}`]),
       ...(workspace ? ["--mount", `type=bind,source=${workspace},target=/workspace`] : []),
+      ...(agents ? ["--mount", `type=bind,source=${agents},target=/app/agents,readonly`] : []),
       ...(entrypoint ? ["--entrypoint", entrypoint] : []), image];
   }
   async cli(args, options = {}) {
     const name = `${this.id}-${randomUUID()}`;
     this.names.add(name);
     try {
-      return await this.execute(["run", ...this.options(name, options), ...args], { timeout: 45_000 });
+      const profile = Object.entries(this.definitions ?? {}).find(([key, definition]) => key === args[0] || definition.name === args[0])?.[0] || (args[0] === "plain" ? "plain" : undefined);
+      const settings = { ...(profile && { agents: join(this.root, "image", "profiles", profile) }), ...options };
+      return await this.execute(["run", ...this.options(name, settings), ...args], { timeout: 45_000 });
     } finally { await this.remove(name); }
   }
   async http(t, options = {}) {

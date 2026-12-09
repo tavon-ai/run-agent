@@ -12,13 +12,14 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,id=run-agent-npm,target=/root/.npm,sharing=locked \
     npm ci --omit=dev --no-audit --no-fund --loglevel=http \
       --fetch-retries=1 --fetch-timeout=600000 \
-    && node -e 'const p = `${process.platform}-${process.arch}`; require("node:fs").accessSync(`node_modules/@microsoft/copilot-sdk-${p}/prebuilds/${p}/runtime.node`)'
+    && node -e 'const p = `${process.platform}-${process.arch}`; const fs = require("node:fs"); fs.accessSync(`node_modules/@microsoft/copilot-sdk-${p}/prebuilds/${p}/runtime.node`); fs.accessSync(`node_modules/@anthropic-ai/claude-agent-sdk-${p}/claude`, fs.constants.X_OK)'
 
-COPY run.mjs ./
+COPY run.mjs agent.mjs ./
+COPY runtimes ./runtimes
 COPY README.md LICENSE ./
 
-RUN mkdir /workspace /app/agents /app/skills && chown node:node /workspace
-ENV NODE_ENV=production AGENTS_DIR=/app/agents SKILLS_DIR=/app/skills
+RUN mkdir /workspace /app/agents /app/skills /var/lib/run-agent && chown node:node /workspace /var/lib/run-agent
+ENV NODE_ENV=production
 USER node
 WORKDIR /workspace
 ENTRYPOINT ["node", "/app/run.mjs"]

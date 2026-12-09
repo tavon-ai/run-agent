@@ -1,17 +1,25 @@
 {
   "name": "@tavon-ai/run-agent",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "A minimal Docker runner for Copilot .agent.md definitions",
+  "description": "Portable packaged agents with Copilot and Claude Agent SDK runtimes",
   "license": "MIT",
-  "engines": { "node": ">=22.12.0" },
+  "engines": {
+    "node": ">=22.12.0"
+  },
   "scripts": {
     "start": "node --env-file-if-exists=.env run.mjs",
     "test": "node --test test/*.test.mjs",
     "test:integration": "node --test integration/container.test.mjs",
-    "test:all": "npm test && npm run test:integration",
+    "test:capabilities": "node --test integration/native.test.mjs",
+    "test:all": "npm test && npm run test:capabilities && npm run test:integration",
     "test:e2e": "node --env-file-if-exists=.env scripts/e2e.mjs"
   },
-  "dependencies": { "@microsoft/copilot-sdk": "2.0.6" }
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@microsoft/copilot-sdk": "2.0.6",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "yaml": "2.9.1"
+  }
 }

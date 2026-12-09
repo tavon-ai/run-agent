@@ -1,7 +1,9 @@
 ---
 name: reviewer
 description: Reviews code for bugs
-tools: ["view", "grep", "glob", "bash"]
+tools: [read, search, execute]
+approval:
+  default: allow
 skills: ["dependency-review"]
 ---
 
