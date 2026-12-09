@@ -69,6 +69,8 @@ docker run --rm --init --env-file .env \
 
 ## Examples
 
+- **[Hello world on Fly.io](examples/hello-world/README.md)** — deploy a tiny,
+  no-tools agent behind a token-protected HTTP endpoint, step by step.
 - **[HTTP reviewer](examples/reviewer/README.md)** — serves the packaged reviewer
   over HTTP, with a CI call and an illustrative Fly.io deployment.
 
