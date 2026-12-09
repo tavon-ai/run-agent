@@ -67,6 +67,10 @@ docker run --rm --init --env-file .env \
   reviewer reviewer 'Review: function add(a,b) { return a-b }'
 ```
 
+## Build and deploy with a skill
+
+Or just tell your agent to use: https://tavon-ai.github.io/run-agent/SKILL.md (currently only supports fly.io)
+
 ## Examples
 
 - **[Hello world on Fly.io](examples/hello-world/README.md)** — deploy a tiny,

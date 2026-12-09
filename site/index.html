@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>run-agent skill</title>
+  <style>
+    body { font: 18px/1.6 system-ui, sans-serif; max-width: 46rem; margin: 4rem auto; padding: 0 1.5rem; color: #24292f; }
+    a { color: #0969da; }
+    code { background: #f0f2f4; padding: .15em .3em; border-radius: .2em; overflow-wrap: anywhere; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>run-agent</h1>
+    <p>A skill for packaging an existing Markdown agent as a Docker image, testing it, and deploying it. Deployment targets are configurable; Fly.io is the first supported target.</p>
+    <h2>Use the skill</h2>
+    <p>Give your coding assistant the <a href="SKILL.md">skill URL</a> and ask it to build and deploy your agent. The assistant must be able to fetch the linked reference and template as well.</p>
+    <p>For local installation, copy the complete <a href="https://github.com/tavon-ai/run-agent/tree/main/skills/run-agent">run-agent skill directory</a> into your assistant’s skills directory, preserving its layout.</p>
+    <h2>Skill files</h2>
+    <ul>
+      <li><a href="SKILL.md">SKILL.md</a> — shared packaging, build, and run workflow</li>
+      <li><a href="references/fly.md">references/fly.md</a> — Fly.io deployment workflow</li>
+      <li><a href="assets/server.mjs">assets/server.mjs</a> — authenticated HTTP server template</li>
+    </ul>
+    <p>The Markdown files are served directly for assistants to read. Review the skill before granting tool access. It asks for confirmation before provisioning paid resources or changing a deployment.</p>
+    <p><a href="https://github.com/tavon-ai/run-agent">Source and documentation on GitHub</a></p>
+  </main>
+</body>
+</html>
