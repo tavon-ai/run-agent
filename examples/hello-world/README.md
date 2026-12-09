@@ -46,10 +46,11 @@ curl --fail-with-body "https://$APP.fly.dev/run" -H "Authorization: Bearer $API_
 ```
 
 ```json
-{"answer":"**English:** Hello!\n**German:** Hallo!\n**Spanish:** ¡Hola!\n**French:** Bonjour !\n**Italian:** Ciao!"}
+{"answer":"**English:** Hello world.\n**German:** Hallo Welt.\n**Spanish:** Hola mundo.\n**French:** Bonjour le monde.\n**Italian:** Ciao mondo."}
 ```
 
-Each request calls the model in a fresh session. The endpoint requires your token.
+Send your text in the `message` field. The response is model-generated, so formatting
+may vary. Each request calls the model in a fresh session. The endpoint requires your token.
 
 ## Clean up
 

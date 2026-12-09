@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { configuration, run } from "../../run.mjs";
 
-const hello = () => run(configuration(["hello", "Say hello."]));
+const hello = message => run(configuration(["hello", message]));
 
 export function createHelloServer({ token = process.env.API_TOKEN, execute = hello } = {}) {
   if (!token?.trim()) throw new Error("API_TOKEN is required");
@@ -23,8 +23,26 @@ export function createHelloServer({ token = process.env.API_TOKEN, execute = hel
     if (request.headers.authorization !== `Bearer ${token}`) {
       return reply(401, { error: "Unauthorized" });
     }
+    let body;
     try {
-      reply(200, { answer: await execute() });
+      const chunks = [];
+      let size = 0;
+      for await (const chunk of request) {
+        size += chunk.length;
+        if (size > 64 * 1024) {
+          return reply(413, { error: "Request body exceeds 64 KiB" });
+        }
+        chunks.push(chunk);
+      }
+      body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      return reply(400, { error: "Expected a JSON body" });
+    }
+    if (typeof body?.message !== "string" || !body.message.trim()) {
+      return reply(400, { error: "message must be a nonempty string" });
+    }
+    try {
+      reply(200, { answer: await execute(body.message) });
     } catch {
       // Never return provider errors or credentials to callers.
       reply(500, { error: "Agent request failed" });
