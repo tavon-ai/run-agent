@@ -2,7 +2,7 @@
 
 [Back to README](../README.md) · [Agent specification](agent-spec.md)
 
-Requires Node.js 22.12+ and installed optional dependencies. Container tests also
+Requires Node.js 22.19+ and installed optional dependencies. Container tests also
 require a running Docker daemon.
 
 ## Install and test
@@ -29,7 +29,7 @@ failure, not a skipped/passing test. CI runs unit, native, and container tests;
 authenticated E2E is opt-in.
 
 For E2E, copy `.env.example` to a private `.env` and set `ANTHROPIC_API_KEY` and
-`MODEL`. Set `RUNTIME` explicitly to `copilot` or `claude`:
+`MODEL`. Set `RUNTIME` explicitly to `copilot`, `claude`, or `pi`:
 
 ```sh
 cp .env.example .env
@@ -52,7 +52,7 @@ Keep optional npm dependencies: they contain platform-specific SDK runtimes.
 ## Integration testing
 
 Native tests call production loaders and adapters; container tests exercise the
-production CLI and HTTP entrypoints. Both runtimes receive the same portable
+production CLI and HTTP entrypoints. All runtimes receive the same portable
 agent and skill artifacts. Invalid definitions use separate fixture directories
 because the loader validates every agent in a directory.
 
@@ -100,27 +100,32 @@ Key findings that explain the adapter configuration:
   Claude loads a private plugin's namespaced skills through `Skill`. Neither
   declaration grants file or shell tools. Claude's preapproval can bypass
   `canUseTool`, making the hook backstop intentional despite its SDK warning.
-- **MCP connects twice.** Explicit preflight validates selected tools; the SDK then
-  reconnects. Packaged servers must tolerate repeated initialization. Native tests
-  exercised stdio, HTTP, SSE, tool filtering, and environment/header substitution.
+- **Pi uses an isolated SDK session.** Pi SDK **1.10.0** uses explicit resources,
+  in-memory sessions/settings, and an exact list of native tools plus selected MCP
+  tool definitions. It does not load Pi's built-in MCP extension. Skills are
+  preloaded and do not grant any additional tools.
+- **MCP connection lifecycle varies.** Copilot and Claude reconnect after
+  preflight; Pi reuses the validated client. Packaged servers must tolerate
+  repeated initialization for portability.
 - **Lifecycle has overhead.** Claude may query model metadata; a fixed session
   title avoids unrelated title-generation inference. Timeout tests verified that
-  ordinary execution-tool child PIDs disappear after cleanup on both SDKs; Claude
+  ordinary execution-tool child PIDs disappear after cleanup on all three SDKs; Claude
   cleanup can take roughly two seconds beyond the execution budget.
 
 Upstream references: [Claude SDK](https://platform.claude.com/docs/en/agent-sdk/typescript),
-[Copilot SDK](https://github.com/github/copilot-sdk), and installed SDK type
+[Copilot SDK](https://github.com/github/copilot-sdk), [Pi SDK](https://pi.dev/docs/latest/sdk),
+and installed SDK type
 metadata. [GitHub custom agents](https://docs.github.com/en/copilot/reference/custom-agents-configuration)
 and [Agent Skills](https://agentskills.io/) inform conventions, not a promise of
 complete native-format compatibility.
 
 ## Release checks
 
-Release verification passed for 29 unit tests, 26 native SDK tests on macOS
+Before Pi was added, release verification passed for 29 unit tests, 26 native SDK tests on macOS
 arm64, and 55 production container tests on each of Linux arm64 and amd64
 (amd64 under Docker Desktop emulation), including non-root execution and mounts.
-Live Anthropic E2E passed through both runtimes: CLI correction, mounted-project
-dependency review, and HTTP review.
+Live Anthropic E2E passed through Copilot, Claude, and Pi: CLI correction,
+mounted-project dependency review, and HTTP review.
 
 Verification limits to track in deployment and future releases:
 - Deployment-level hostile settings/hooks/plugins, managed policy, and account

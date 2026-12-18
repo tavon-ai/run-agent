@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { Containers } from "./support/container.mjs";
 import { callTool, instructions, toolNames } from "./support/inference.mjs";
 import { agentFile, aliasId } from "./fixtures/profiles.mjs";
+import { runtimeTools } from "./fixtures/runtime-tools.mjs";
 
 const containers = new Containers();
 before(() => containers.start(), { timeout: 720000 });
@@ -46,7 +47,7 @@ for (const agent of ["filename", "plain", "all", "omitted", "csv", "unknown", "a
     assert.equal(containers.inference.requests.length, 0);
   });
 }
-for (const runtime of ["copilot", "claude"]) {
+for (const [runtime, native] of Object.entries(runtimeTools)) {
   const settings = { env: { RUNTIME: runtime } };
   scenario(`${runtime}: name selection and Markdown instructions`, async () => {
     assert.ok(instructions(await run("Display Fixture", settings)).includes("DISPLAY_INSTRUCTIONS"));
@@ -64,18 +65,18 @@ for (const runtime of ["copilot", "claude"]) {
   scenario(`${runtime}: read-only tool list, automatic read approval and ambient isolation`, async () => {
     const workspace = await containers.workspace();
     for (const file of ["AGENTS.md", "CLAUDE.md"]) await writeFile(join(workspace, file), "HOSTILE_CONFIGURATION_MARKER");
-    requestTool(runtime === "copilot" ? "view" : "Read", runtime === "copilot" ? { path: "/workspace/input.txt" } : { file_path: "/workspace/input.txt" });
+    requestTool(native.read, native.readArgs("/workspace/input.txt"));
     const request = await run("read", { workspace, ...settings });
     assert.ok(messages().includes("WORKSPACE_READ_RESULT"));
-    assert.deepEqual(toolNames(request), [runtime === "copilot" ? "view" : "Read"]);
+    assert.deepEqual(toolNames(request), [native.read]);
     assert.ok(!JSON.stringify(containers.inference.requests).includes("HOSTILE_CONFIGURATION_MARKER"));
   });
   scenario(`${runtime}: declared shell and writes are approved without PERMISSIONS`, async () => {
     const workspace = await containers.workspace();
-    requestTool(runtime === "copilot" ? "bash" : "Bash", { command: "node /app/fixtures/tool.mjs", description: "Run trusted fixture" });
+    requestTool(native.bash, { command: "node /app/fixtures/tool.mjs", description: "Run trusted fixture" });
     await run("execute", { workspace, ...settings });
     assert.equal(await readFile(join(workspace, "tool-result.txt"), "utf8"), "SHELL_SIDE_EFFECT");
-    requestTool(runtime === "copilot" ? "create" : "Write", runtime === "copilot" ? { path: "/workspace/created", file_text: "CREATED" } : { file_path: "/workspace/created", content: "CREATED" });
+    requestTool(native.write, native.writeArgs("/workspace/created", "CREATED"));
     await run("edit", { workspace, ...settings });
     assert.equal(await readFile(join(workspace, "created"), "utf8"), "CREATED");
   });
@@ -98,12 +99,24 @@ for (const runtime of ["copilot", "claude"]) {
     const workspace = await containers.workspace();
     await writeFile(join(workspace, "package.json"), JSON.stringify({ name: "DEPENDENCY_FIXTURE_OUTPUT", dependencies: { ranged: "^1.0.0" }, scripts: { postinstall: "touch /workspace/lifecycle-ran" } }));
     if (runtime === "claude") requestTool("Skill", { skill: "run-agent:dependency-review" });
-    requestTool(runtime === "copilot" ? "bash" : "Bash", { command: "node /app/skills/dependency-review/scripts/summarize.mjs /workspace/package.json", description: "Inspect packaged manifest as data" });
+    requestTool(native.bash, { command: "node /app/skills/dependency-review/scripts/summarize.mjs /workspace/package.json", description: "Inspect packaged manifest as data" });
     await run("dependency", { workspace, ...settings });
     assert.ok(messages().includes("DEPENDENCY_FIXTURE_OUTPUT"));
     await assert.rejects(readFile(join(workspace, "lifecycle-ran")), { code: "ENOENT" });
   });
 }
+scenario("pi: search works in the base image without exposing read", async () => {
+  const workspace = await containers.workspace();
+  const agents = join(workspace, "agents");
+  await mkdir(agents);
+  await writeFile(join(agents, "search.agent.md"), agentFile({ name: "search", tools: ["search"], body: "Search the workspace" }));
+  requestTool("find", { pattern: "*.txt" });
+  requestTool("grep", { pattern: "WORKSPACE_READ_RESULT" });
+  const request = await run("search", { workspace, agents, env: { RUNTIME: "pi" } });
+  assert.deepEqual(toolNames(request), ["find", "grep"]);
+  assert.ok(messages().includes("input.txt"));
+  assert.ok(messages().includes("WORKSPACE_READ_RESULT"));
+});
 scenario("agent definitions can be mounted at the fixed path", async () => {
   const workspace = await containers.workspace();
   const agents = join(workspace, "agents");

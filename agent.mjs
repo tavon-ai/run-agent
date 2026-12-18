@@ -45,7 +45,7 @@ export function validateAgent(source, label = "agent", env = process.env) {
   const skills = list(a.skills ?? [], `${label}.skills`);
   for (const name of skills) if (name.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) fail(`${label}.skills: invalid bundle name`);
   if (a.model !== undefined && (!text(a.model) || !/^(anthropic|copilot)\/[^\s/]+$/.test(a.model) || a.model === "copilot/auto")) fail(`${label}.model must be provider-qualified (anthropic/<id> or copilot/<id>); authored auto is unsupported`);
-  if (a.runtime !== undefined && !["copilot", "claude"].includes(a.runtime)) fail(`${label}.runtime must be copilot or claude`);
+  if (a.runtime !== undefined && !["copilot", "claude", "pi"].includes(a.runtime)) fail(`${label}.runtime must be copilot, claude, or pi`);
   const servers = a["mcp-servers"] ?? {};
   if (!object(servers)) fail(`${label}.mcp-servers must be an object`);
   const mcp = Object.create(null);

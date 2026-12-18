@@ -35,7 +35,7 @@ test("defaults and invalid execution settings", () => {
 test("provider-qualified authored models are authoritative", () => {
   writeFileSync(join(dir, "different.agent.md"), manifest("model: anthropic/claude-test\n"));
   try {
-    for (const RUNTIME of ["claude", "copilot"]) {
+    for (const RUNTIME of ["claude", "copilot", "pi"]) {
       const c = config({ RUNTIME, ANTHROPIC_API_KEY: "test-key" });
       assert.equal(c.model, "claude-test");
       assert.equal(c.provider, "anthropic");
@@ -47,7 +47,7 @@ test("provider-qualified authored models are authoritative", () => {
 });
 test("authored runtime is authoritative and model remains independently optional", () => {
   try {
-    for (const runtime of ["claude", "copilot"]) {
+    for (const runtime of ["claude", "copilot", "pi"]) {
       writeFileSync(join(dir, "different.agent.md"), manifest(`runtime: ${runtime}\nmodel: anthropic/claude-test\n`));
       const credentials = { RUNTIME: undefined, ANTHROPIC_API_KEY: "key" };
       assert.equal(config(credentials).runtime, runtime);
@@ -70,9 +70,12 @@ test("authored runtime is authoritative and model remains independently optional
   } finally { writeFileSync(join(dir, "different.agent.md"), manifest()); }
 });
 test("fallback model/provider matrix and gateway validation", () => {
-  assert.throws(() => config({ RUNTIME: "claude", PROVIDER: "copilot" }), /requires the anthropic/);
-  for (const MODEL of [undefined, "", "auto"]) assert.throws(() => config({ RUNTIME: "claude", ANTHROPIC_API_KEY: "key", MODEL }), /MODEL/);
-  assert.equal(config({ RUNTIME: "claude", MODEL: "claude-test", ANTHROPIC_API_KEY: "key" }).provider, "anthropic");
+  for (const RUNTIME of ["claude", "pi"]) {
+    assert.throws(() => config({ RUNTIME, PROVIDER: "copilot" }), /requires the anthropic/);
+    for (const MODEL of [undefined, "", "auto"]) assert.throws(() => config({ RUNTIME, ANTHROPIC_API_KEY: "key", MODEL }), /MODEL/);
+    assert.throws(() => config({ RUNTIME, MODEL: "claude-test" }), /ANTHROPIC_API_KEY is required/);
+    assert.equal(config({ RUNTIME, MODEL: "claude-test", ANTHROPIC_API_KEY: "key" }).provider, "anthropic");
+  }
   for (const ANTHROPIC_BASE_URL of ["bad", "file:///x", "https://a:b@host", "https://host?key=x"]) assert.throws(() => config({ ANTHROPIC_BASE_URL }), /ANTHROPIC_BASE_URL/);
 });
 test("adapter permissions fail closed", async () => {

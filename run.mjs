@@ -16,13 +16,13 @@ export function configuration(args, env = process.env, loader = loadAgent) {
   if (agent.runtime !== undefined && env.RUNTIME !== undefined && env.RUNTIME !== agent.runtime) invalid("RUNTIME conflicts with the authored runtime");
   const runtime = agent.runtime ?? env.RUNTIME;
   if (runtime === undefined || runtime === "") invalid("Runtime is required; set runtime in the agent definition or RUNTIME in the environment");
-  if (!["copilot", "claude"].includes(runtime)) invalid("RUNTIME must be copilot or claude");
+  if (!["copilot", "claude", "pi"].includes(runtime)) invalid("RUNTIME must be copilot, claude, or pi");
   const authored = agent.model?.split("/");
-  const provider = authored?.[0] || env.PROVIDER || (runtime === "claude" ? "anthropic" : "copilot");
+  const provider = authored?.[0] || env.PROVIDER || (runtime === "copilot" ? "copilot" : "anthropic");
   const model = authored?.[1] || env.MODEL || (provider === "copilot" ? "auto" : undefined);
   if (!["copilot", "anthropic"].includes(provider)) invalid("PROVIDER must be copilot or anthropic");
   if (authored && ((env.PROVIDER !== undefined && env.PROVIDER !== provider) || (env.MODEL !== undefined && env.MODEL !== model))) invalid("MODEL or PROVIDER conflicts with the authored model");
-  if (runtime === "claude" && provider !== "anthropic") invalid("RUNTIME=claude requires the anthropic provider");
+  if (runtime !== "copilot" && provider !== "anthropic") invalid(`RUNTIME=${runtime} requires the anthropic provider`);
   if (!model?.trim() || (provider === "anthropic" && model === "auto")) invalid("MODEL must be an explicit model ID for the Anthropic provider");
   const keyName = provider === "anthropic" ? "ANTHROPIC_API_KEY" : "COPILOT_GITHUB_TOKEN";
   if (!env[keyName]?.trim()) invalid(`${keyName} is required for provider ${provider}`);

@@ -76,7 +76,7 @@ A conflict is a configuration error, not an override. For example,
 When `model` is omitted:
 
 - Provider defaults to `copilot` for the Copilot runtime and `anthropic` for the
-  Claude runtime.
+  Claude and Pi runtimes.
 - Copilot inference defaults to `MODEL=auto` if no model is supplied.
 - Anthropic inference requires an explicit model ID.
 
@@ -91,8 +91,8 @@ The **runtime** executes the agent's model/tool loop. The **provider** supplies
 model inference. They are separate choices: a provider prefix in `model` does
 not select the runtime.
 
-The base image includes both the Microsoft Copilot SDK and the Anthropic Claude
-Agent SDK. Select `copilot` or `claude` as the runtime; no separate SDK
+The base image includes the Microsoft Copilot SDK, the Anthropic Claude Agent SDK,
+and the Pi SDK. Select `copilot`, `claude`, or `pi`; no separate SDK or Pi CLI
 installation is needed in your agent image.
 
 Supported combinations are:
@@ -102,9 +102,10 @@ Supported combinations are:
 | `copilot` | `copilot` | `COPILOT_GITHUB_TOKEN` |
 | `copilot` | `anthropic` | `ANTHROPIC_API_KEY` (Copilot BYOK inference) |
 | `claude` | `anthropic` | `ANTHROPIC_API_KEY` |
+| `pi` | `anthropic` | `ANTHROPIC_API_KEY` |
 
-The Claude runtime cannot use the Copilot provider. Incompatible combinations
-are rejected before execution.
+Claude and Pi cannot use the Copilot provider. Incompatible combinations are
+rejected before execution.
 
 ### Use Anthropic inference
 
@@ -117,8 +118,8 @@ MODEL=claude-sonnet-4-5
 ANTHROPIC_API_KEY=your-api-key
 ```
 
-To use the same provider and model through the Copilot runtime, change only
-`RUNTIME=copilot`. Keep `PROVIDER=anthropic` explicit in that case.
+To use the same provider and model through Pi or Copilot, change only `RUNTIME`
+to `pi` or `copilot`. Keep `PROVIDER=anthropic` explicit for Copilot.
 
 Alternatively, pin these choices in the agent definition:
 
@@ -138,7 +139,7 @@ errors. Model IDs are passed unchanged; an unavailable model is a runtime failur
 
 ### Use a custom Anthropic endpoint
 
-For either runtime's Anthropic inference path, set `ANTHROPIC_BASE_URL` to a
+For any runtime's Anthropic inference path, set `ANTHROPIC_BASE_URL` to a
 trusted endpoint implementing the Anthropic API, including streaming messages.
 The Claude runtime may also query model metadata at `/v1/models/<id>`.
 Arbitrary gateways are not guaranteed compatible.
@@ -207,9 +208,9 @@ Diagnostics go to stderr.
 | `2` | Invalid invocation, configuration, or agent definition |
 | `3` | Reserved for future suspended approval; never returned in v1 |
 
-`TIMEOUT_MS` applies to both the Copilot and Claude runtimes. It sets the execution
-budget, including SDK/MCP startup, inference, and tool execution, and cancels the
-run when the budget expires.
+`TIMEOUT_MS` applies to all runtimes. It sets the execution budget, including
+SDK/MCP startup, inference, and tool execution, and cancels the run when the
+budget expires.
 SIGINT and SIGTERM also cancel execution. During cleanup, the runner stops SDK
 sessions or closes queries and removes per-run state. Cleanup can take additional
 time beyond the execution budget.
@@ -229,9 +230,9 @@ The runner uses the non-root `node` user.
 Use Docker's `--init` and a platform hard deadline for container-level process
 cleanup.
 
-When building the base image from source, keep optional npm dependencies: both
-SDKs need native platform packages. The build checks Copilot's native module and
-Claude's executable. Linux `amd64` and `arm64` are the target architectures;
+When building the base image from source, keep optional npm dependencies. The
+build checks Copilot's native module and Claude's executable. The image includes
+`ripgrep` and `fd-find` for Pi's search tools. Linux `amd64` and `arm64` are the target architectures;
 actual cross-architecture builds remain a release gate, not something inferred
 from macOS tests. See [development](development.md) for build steps and
 [integration testing](development.md#integration-testing) for verification details.
