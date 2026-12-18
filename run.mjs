@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { resolve, join } from "node:path";
 import { mkdir, mkdtemp, rm, cp, writeFile } from "node:fs/promises";
-import { ConfigurationError, loadAgent } from "./agent.mjs";
+import { ConfigurationError, loadAgent, runtimeChoices, runtimes } from "./agent.mjs";
 
 export const usage = `Usage: run-agent <agent> <prompt>
 Example: run-agent reviewer "Review the project in /workspace"
@@ -16,7 +16,7 @@ export function configuration(args, env = process.env, loader = loadAgent) {
   if (agent.runtime !== undefined && env.RUNTIME !== undefined && env.RUNTIME !== agent.runtime) invalid("RUNTIME conflicts with the authored runtime");
   const runtime = agent.runtime ?? env.RUNTIME;
   if (runtime === undefined || runtime === "") invalid("Runtime is required; set runtime in the agent definition or RUNTIME in the environment");
-  if (!["copilot", "claude", "pi"].includes(runtime)) invalid("RUNTIME must be copilot, claude, or pi");
+  if (!runtimes.includes(runtime)) invalid(`RUNTIME must be ${runtimeChoices}`);
   const authored = agent.model?.split("/");
   const provider = authored?.[0] || env.PROVIDER || (runtime === "copilot" ? "copilot" : "anthropic");
   const model = authored?.[1] || env.MODEL || (provider === "copilot" ? "auto" : undefined);

@@ -76,7 +76,7 @@ A conflict is a configuration error, not an override. For example,
 When `model` is omitted:
 
 - Provider defaults to `copilot` for the Copilot runtime and `anthropic` for the
-  Claude and Pi runtimes.
+  Claude, Pi, and Pi Durable runtimes.
 - Copilot inference defaults to `MODEL=auto` if no model is supplied.
 - Anthropic inference requires an explicit model ID.
 
@@ -92,8 +92,10 @@ model inference. They are separate choices: a provider prefix in `model` does
 not select the runtime.
 
 The base image includes the Microsoft Copilot SDK, the Anthropic Claude Agent SDK,
-and the Pi SDK. Select `copilot`, `claude`, or `pi`; no separate SDK or Pi CLI
-installation is needed in your agent image.
+and both Pi SDKs. Select `copilot`, `claude`, `pi`, or `pi-durable`; no separate
+SDK or Pi CLI installation is needed in your agent image. Pi Durable uses the
+same agent definitions and tools as Pi. It currently runs in memory and does not
+resume after a restart; see the [recovery PRD](prd-pi-durable-recovery.md).
 
 Supported combinations are:
 
@@ -103,8 +105,9 @@ Supported combinations are:
 | `copilot` | `anthropic` | `ANTHROPIC_API_KEY` (Copilot BYOK inference) |
 | `claude` | `anthropic` | `ANTHROPIC_API_KEY` |
 | `pi` | `anthropic` | `ANTHROPIC_API_KEY` |
+| `pi-durable` | `anthropic` | `ANTHROPIC_API_KEY` |
 
-Claude and Pi cannot use the Copilot provider. Incompatible combinations are
+Claude, Pi, and Pi Durable cannot use the Copilot provider. Incompatible combinations are
 rejected before execution.
 
 ### Use Anthropic inference
@@ -118,8 +121,9 @@ MODEL=claude-sonnet-4-5
 ANTHROPIC_API_KEY=your-api-key
 ```
 
-To use the same provider and model through Pi or Copilot, change only `RUNTIME`
-to `pi` or `copilot`. Keep `PROVIDER=anthropic` explicit for Copilot.
+To use the same provider and model through Pi, Pi Durable, or Copilot, change
+only `RUNTIME` to `pi`, `pi-durable`, or `copilot`. Keep `PROVIDER=anthropic`
+explicit for Copilot.
 
 Alternatively, pin these choices in the agent definition:
 
@@ -232,7 +236,7 @@ cleanup.
 
 When building the base image from source, keep optional npm dependencies. The
 build checks Copilot's native module and Claude's executable. The image includes
-`ripgrep` and `fd-find` for Pi's search tools. Linux `amd64` and `arm64` are the target architectures;
+`ripgrep` and `fd-find` for Pi and Pi Durable search tools. Linux `amd64` and `arm64` are the target architectures;
 actual cross-architecture builds remain a release gate, not something inferred
 from macOS tests. See [development](development.md) for build steps and
 [integration testing](development.md#integration-testing) for verification details.

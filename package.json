@@ -3,7 +3,7 @@
   "version": "0.3.0",
   "private": true,
   "type": "module",
-  "description": "Portable packaged agents with Copilot, Claude, and Pi SDK runtimes",
+  "description": "Portable packaged agents with Copilot, Claude, Pi, and Pi Durable SDK runtimes",
   "license": "MIT",
   "engines": {
     "node": ">=22.19.0"
@@ -18,7 +18,10 @@
   },
   "dependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "@earendil-works/chord": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
     "@earendil-works/pi-coding-agent": "1.10.0",
+    "@earendil-works/pi-durable": "1.10.0",
     "@earendil-works/pi-mcp": "1.10.0",
     "@microsoft/copilot-sdk": "2.0.6",
     "@modelcontextprotocol/sdk": "1.32.2",

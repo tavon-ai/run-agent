@@ -19,9 +19,9 @@ npm run test:all
 | Command | Scope | Requirements |
 | --- | --- | --- |
 | `test` | Unit, fixture, HTTP service, and bundled-script tests | No model calls |
-| `test:capabilities` | Real installed SDKs against local Anthropic/MCP fixtures | No Docker, real credentials, or billable calls |
+| `test:capabilities` | Real installed SDKs against local Anthropic/MCP fixtures | `rg` and `fd` (or `fdfind`); no Docker, real credentials, or billable calls |
 | `test:integration` | Production Docker CLI and reviewer HTTP entrypoints against local fixtures | Running Docker daemon; no billable calls |
-| `test:all` | All three suites above | Same requirements as integration tests |
+| `test:all` | All three suites above | Native and container test requirements |
 | `test:e2e` | CLI review, dependency-review findings, and HTTP review | Docker and **billable Anthropic inference** |
 
 Native and container suites do not load `.env`. Missing Docker is a prerequisite
@@ -29,7 +29,7 @@ failure, not a skipped/passing test. CI runs unit, native, and container tests;
 authenticated E2E is opt-in.
 
 For E2E, copy `.env.example` to a private `.env` and set `ANTHROPIC_API_KEY` and
-`MODEL`. Set `RUNTIME` explicitly to `copilot`, `claude`, or `pi`:
+`MODEL`. Set `RUNTIME` explicitly to `copilot`, `claude`, `pi`, or `pi-durable`:
 
 ```sh
 cp .env.example .env
@@ -104,12 +104,17 @@ Key findings that explain the adapter configuration:
   in-memory sessions/settings, and an exact list of native tools plus selected MCP
   tool definitions. It does not load Pi's built-in MCP extension. Skills are
   preloaded and do not grant any additional tools.
+- **Pi Durable is a one-shot adapter.** SDK **1.10.0** runs a `MemoryStorage`
+  harness with a private registry around the same Pi tool implementations. Only
+  model calls to selected tools are enabled. Cancellation aborts the conversation
+  before closing the harness. Persistent state is tracked in the
+  [recovery PRD](prd-pi-durable-recovery.md).
 - **MCP connection lifecycle varies.** Copilot and Claude reconnect after
-  preflight; Pi reuses the validated client. Packaged servers must tolerate
+  preflight; both Pi runtimes reuse the validated client. Packaged servers must tolerate
   repeated initialization for portability.
 - **Lifecycle has overhead.** Claude may query model metadata; a fixed session
   title avoids unrelated title-generation inference. Timeout tests verified that
-  ordinary execution-tool child PIDs disappear after cleanup on all three SDKs; Claude
+  ordinary execution-tool child PIDs disappear after cleanup on all four runtimes; Claude
   cleanup can take roughly two seconds beyond the execution budget.
 
 Upstream references: [Claude SDK](https://platform.claude.com/docs/en/agent-sdk/typescript),

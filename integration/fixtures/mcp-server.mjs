@@ -1,4 +1,5 @@
 import { createInterface } from "node:readline";
+import { writeFile } from "node:fs/promises";
 
 // Runs as a real stdio MCP child inside the application container.
 for await (const line of createInterface({ input: process.stdin })) {
@@ -16,6 +17,10 @@ for await (const line of createInterface({ input: process.stdin })) {
           properties: { text: { type: "string" } }, required: ["text"] } })) };
       break;
     case "tools/call":
+      if (process.env.FIXTURE_BLOCK_PID_FILE) {
+        await writeFile(process.env.FIXTURE_BLOCK_PID_FILE, String(process.pid));
+        await new Promise(resolve => setTimeout(resolve, 30000));
+      }
       result = { content: [{ type: "text", text: JSON.stringify({
         marker: "LOCAL_MCP_EXECUTED", value: process.env.FIXTURE_VALUE,
         args: process.argv.slice(2), input: request.params.arguments,

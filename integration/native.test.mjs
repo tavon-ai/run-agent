@@ -19,7 +19,8 @@ for (const [runtime, native] of Object.entries(runtimeTools)) {
     await writeFile(join(dir, "data.txt"), "REAL_READ_MARKER");
     await writeFile(join(dir, "AGENTS.md"), "HOSTILE_AMBIENT_MARKER");
     await writeFile(join(dir, "CLAUDE.md"), "HOSTILE_AMBIENT_MARKER");
-    if (runtime === "pi") {
+    const pi = runtime === "pi" || runtime === "pi-durable";
+    if (pi) {
       await mkdir(join(dir, ".pi", "extensions"), { recursive: true });
       await writeFile(join(dir, ".pi", "SYSTEM.md"), "HOSTILE_AMBIENT_MARKER");
       await writeFile(join(dir, ".pi", "extensions", "ambient.mjs"), `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(join(dir, "ambient-loaded"))}, "loaded");`);
@@ -36,7 +37,7 @@ for (const [runtime, native] of Object.entries(runtimeTools)) {
       assert.equal(await execute([]), "INTEGRATION_OK");
       assert.deepEqual(toolNames(inference.requests.at(-1)), []);
       assert.ok(!JSON.stringify(inference.requests).includes("HOSTILE_AMBIENT_MARKER"));
-      if (runtime === "pi") await assert.rejects(readFile(join(dir, "ambient-loaded")), { code: "ENOENT" });
+      if (pi) await assert.rejects(readFile(join(dir, "ambient-loaded")), { code: "ENOENT" });
       inference.reset();
     });
     await t.test("declared read succeeds; no undeclared shell or writes", async () => {
@@ -53,16 +54,42 @@ for (const [runtime, native] of Object.entries(runtimeTools)) {
       await assert.rejects(readFile(join(dir, "undeclared")), { code: "ENOENT" });
       inference.reset();
     });
+    if (pi) await t.test("search finds files and matches without exposing read", async () => {
+      inference.responses.push(() => callTool("find", { pattern: "*.txt" }), () => callTool("grep", { pattern: "REAL_READ_MARKER" }));
+      assert.equal(await execute(["search"]), "INTEGRATION_OK");
+      const request = inference.requests.at(-1);
+      assert.deepEqual(toolNames(request), ["find", "grep"]);
+      assert.match(JSON.stringify(request.messages), /data\.txt.*REAL_READ_MARKER/);
+      inference.reset();
+    });
+    if (pi) await t.test("read passes images to the model", async () => {
+      const path = join(dir, "pixel.png");
+      await writeFile(path, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64"));
+      inference.responses.push(() => callTool(native.read, { path }));
+      assert.equal(await execute(["read"]), "INTEGRATION_OK");
+      assert.match(JSON.stringify(inference.requests.at(-1).messages), /"type":"image"/);
+      inference.reset();
+    });
     await t.test("declared execution automatically approved", async () => {
       inference.responses.push(() => callTool(native.bash, { command: "printf EXECUTION_MARKER", description: "Print marker" }));
       assert.equal(await execute(["execute"]), "INTEGRATION_OK");
-      assert.ok(JSON.stringify(inference.requests.at(-1)).includes("EXECUTION_MARKER"));
+      const results = inference.requests.at(-1).messages.flatMap(message =>
+        message.role === "user" && Array.isArray(message.content) ? message.content.filter(block => block.type === "tool_result") : []);
+      assert.ok(results.some(result => !result.is_error && JSON.stringify(result.content).includes("EXECUTION_MARKER")));
       inference.reset();
     });
     await t.test("declared writes automatically approved", async () => {
       inference.responses.push(() => callTool(native.write, native.writeArgs(join(dir, "created"), "WRITTEN")));
       assert.equal(await execute(["edit"]), "INTEGRATION_OK");
       assert.equal(await readFile(join(dir, "created"), "utf8"), "WRITTEN");
+      inference.reset();
+    });
+    if (pi) await t.test("edit applies an exact replacement", async () => {
+      const path = join(dir, "patch.txt");
+      await writeFile(path, "before\n");
+      inference.responses.push(() => callTool("edit", { path, edits: [{ oldText: "before", newText: "after" }] }));
+      assert.equal(await execute(["edit"]), "INTEGRATION_OK");
+      assert.equal(await readFile(path, "utf8"), "after\n");
       inference.reset();
     });
     for (const type of ["stdio", "local", "http", "sse"]) await t.test(`MCP ${type}`, async () => {
@@ -93,12 +120,37 @@ for (const [runtime, native] of Object.entries(runtimeTools)) {
       assert.equal(inference.requests.length, 0);
       inference.reset();
     });
-    if (runtime === "pi") await t.test("provider failures and empty answers fail without a result", async () => {
+    if (pi) await t.test("provider failures and empty answers fail without a result", async () => {
       inference.respond(() => ({ status: 401, body: { type: "error", error: { type: "authentication_error", message: "PRIVATE_DETAIL" } } }));
-      await assert.rejects(execute([]), { message: "Pi inference failed" });
+      await assert.rejects(execute([]), { message: runtime === "pi" ? "Pi inference failed" : "Pi Durable inference failed" });
+      assert.equal(inference.requests.length, 1);
       inference.reset();
+      if (runtime === "pi-durable") {
+        inference.respond(() => ({ status: 529, body: { type: "error", error: { type: "overloaded_error", message: "PRIVATE_DETAIL" } } }));
+        await assert.rejects(execute([]), { message: "Pi Durable inference failed" });
+        assert.equal(inference.requests.length, 1);
+        inference.reset();
+      }
       inference.responses.push(() => textReply(" "));
       await assert.rejects(execute([]), /no final answer/);
+      inference.reset();
+    });
+    async function assertStopped(pidFile) {
+      const pid = Number(await readFile(pidFile, "utf8"));
+      for (let attempt = 0; attempt < 30; attempt++) {
+        try { process.kill(pid, 0); }
+        catch (error) { if (error.code === "ESRCH") return; throw error; }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      assert.fail(`Tool child ${pid} must terminate on cancellation`);
+    }
+    if (pi) await t.test("timeout closes stdio MCP during a tool call", async () => {
+      const pidFile = join(dir, "mcp-child.pid");
+      inference.responses.push(request => callTool(toolNames(request)[0], { text: "wait" }));
+      const server = { type: "stdio", command: process.execPath, args: [resolve("integration/fixtures/mcp-server.mjs")],
+        env: { FIXTURE_BLOCK_PID_FILE: pidFile }, tools: ["*"] };
+      await assert.rejects(execute(["fixture/echo"], { "mcp-servers": { fixture: server } }, "2500"), /timed out/);
+      await assertStopped(pidFile);
       inference.reset();
     });
     await t.test("timeout cancels a long-running tool", async () => {
@@ -106,13 +158,7 @@ for (const [runtime, native] of Object.entries(runtimeTools)) {
       const script = `require("fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setTimeout(() => {}, 30000)`;
       inference.responses.push(() => callTool(native.bash, { command: `${process.execPath} -e '${script}'`, description: "Long-running tool" }));
       await assert.rejects(execute(["execute"], {}, "2500"), /timed out/);
-      const pid = Number(await readFile(pidFile, "utf8"));
-      let alive = true;
-      for (let attempt = 0; attempt < 30; attempt++) {
-        try { process.kill(pid, 0); } catch { alive = false; break; }
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-      assert.equal(alive, false, `Tool child ${pid} must terminate on cancellation`);
+      await assertStopped(pidFile);
     });
   });
 }

@@ -60,7 +60,7 @@ runtime: copilot
 model: copilot/gpt-4.1
 ```
 
-Supported runtimes: [Copilot, Claude, and Pi](docs/configuration.md#3-understand-runtimes-and-providers).
+Supported runtimes: [Copilot, Claude, Pi, and Pi Durable](docs/configuration.md#3-understand-runtimes-and-providers).
 
 ## Run it
 

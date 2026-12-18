@@ -105,14 +105,14 @@ for (const [runtime, native] of Object.entries(runtimeTools)) {
     await assert.rejects(readFile(join(workspace, "lifecycle-ran")), { code: "ENOENT" });
   });
 }
-scenario("pi: search works in the base image without exposing read", async () => {
+for (const runtime of ["pi", "pi-durable"]) scenario(`${runtime}: search works in the base image without exposing read`, async () => {
   const workspace = await containers.workspace();
   const agents = join(workspace, "agents");
   await mkdir(agents);
   await writeFile(join(agents, "search.agent.md"), agentFile({ name: "search", tools: ["search"], body: "Search the workspace" }));
   requestTool("find", { pattern: "*.txt" });
   requestTool("grep", { pattern: "WORKSPACE_READ_RESULT" });
-  const request = await run("search", { workspace, agents, env: { RUNTIME: "pi" } });
+  const request = await run("search", { workspace, agents, env: { RUNTIME: runtime } });
   assert.deepEqual(toolNames(request), ["find", "grep"]);
   assert.ok(messages().includes("input.txt"));
   assert.ok(messages().includes("WORKSPACE_READ_RESULT"));

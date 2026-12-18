@@ -35,7 +35,7 @@ test("defaults and invalid execution settings", () => {
 test("provider-qualified authored models are authoritative", () => {
   writeFileSync(join(dir, "different.agent.md"), manifest("model: anthropic/claude-test\n"));
   try {
-    for (const RUNTIME of ["claude", "copilot", "pi"]) {
+    for (const RUNTIME of ["claude", "copilot", "pi", "pi-durable"]) {
       const c = config({ RUNTIME, ANTHROPIC_API_KEY: "test-key" });
       assert.equal(c.model, "claude-test");
       assert.equal(c.provider, "anthropic");
@@ -47,7 +47,7 @@ test("provider-qualified authored models are authoritative", () => {
 });
 test("authored runtime is authoritative and model remains independently optional", () => {
   try {
-    for (const runtime of ["claude", "copilot", "pi"]) {
+    for (const runtime of ["claude", "copilot", "pi", "pi-durable"]) {
       writeFileSync(join(dir, "different.agent.md"), manifest(`runtime: ${runtime}\nmodel: anthropic/claude-test\n`));
       const credentials = { RUNTIME: undefined, ANTHROPIC_API_KEY: "key" };
       assert.equal(config(credentials).runtime, runtime);
@@ -70,7 +70,7 @@ test("authored runtime is authoritative and model remains independently optional
   } finally { writeFileSync(join(dir, "different.agent.md"), manifest()); }
 });
 test("fallback model/provider matrix and gateway validation", () => {
-  for (const RUNTIME of ["claude", "pi"]) {
+  for (const RUNTIME of ["claude", "pi", "pi-durable"]) {
     assert.throws(() => config({ RUNTIME, PROVIDER: "copilot" }), /requires the anthropic/);
     for (const MODEL of [undefined, "", "auto"]) assert.throws(() => config({ RUNTIME, ANTHROPIC_API_KEY: "key", MODEL }), /MODEL/);
     assert.throws(() => config({ RUNTIME, MODEL: "claude-test" }), /ANTHROPIC_API_KEY is required/);

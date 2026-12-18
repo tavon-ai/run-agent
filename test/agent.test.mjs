@@ -22,8 +22,8 @@ test("strict required contract and unsupported fields", () => {
 });
 test("runtime is optional and accepts only supported SDK runtimes", () => {
   assert.equal(validateAgent(source(data)).runtime, undefined);
-  for (const runtime of ["claude", "copilot", "pi"]) assert.equal(validateAgent(source({ ...data, runtime })).runtime, runtime);
-  for (const runtime of [null, "", "bad", "Claude", false, [], {}]) assert.throws(() => validateAgent(source({ ...data, runtime })), /runtime must be copilot, claude, or pi/);
+  for (const runtime of ["claude", "copilot", "pi", "pi-durable"]) assert.equal(validateAgent(source({ ...data, runtime })).runtime, runtime);
+  for (const runtime of [null, "", "bad", "Claude", false, [], {}]) assert.throws(() => validateAgent(source({ ...data, runtime })), /runtime must be copilot, claude, pi, or pi-durable/);
 });
 test("MCP validation, policy intersection, and shared substitution", () => {
   const server = { type: "stdio", command: "node", args: [], env: { KEY: "$TOKEN", DEFAULT: "${UNSET:-default}" }, tools: ["yes"] };

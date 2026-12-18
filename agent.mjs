@@ -2,6 +2,8 @@ import { readFileSync, readdirSync, realpathSync, statSync, lstatSync } from "no
 import { resolve, join, relative } from "node:path";
 import { parseDocument } from "yaml";
 
+export const runtimes = Object.freeze(["copilot", "claude", "pi", "pi-durable"]);
+export const runtimeChoices = "copilot, claude, pi, or pi-durable";
 export class ConfigurationError extends Error { exitCode = 2; }
 const fail = (message) => { throw new ConfigurationError(message); };
 const object = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -45,7 +47,7 @@ export function validateAgent(source, label = "agent", env = process.env) {
   const skills = list(a.skills ?? [], `${label}.skills`);
   for (const name of skills) if (name.length > 64 || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name)) fail(`${label}.skills: invalid bundle name`);
   if (a.model !== undefined && (!text(a.model) || !/^(anthropic|copilot)\/[^\s/]+$/.test(a.model) || a.model === "copilot/auto")) fail(`${label}.model must be provider-qualified (anthropic/<id> or copilot/<id>); authored auto is unsupported`);
-  if (a.runtime !== undefined && !["copilot", "claude", "pi"].includes(a.runtime)) fail(`${label}.runtime must be copilot, claude, or pi`);
+  if (a.runtime !== undefined && !runtimes.includes(a.runtime)) fail(`${label}.runtime must be ${runtimeChoices}`);
   const servers = a["mcp-servers"] ?? {};
   if (!object(servers)) fail(`${label}.mcp-servers must be an object`);
   const mcp = Object.create(null);

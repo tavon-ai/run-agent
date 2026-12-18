@@ -36,7 +36,7 @@ approval:
 
 - Only built-in tool aliases `read`, `search`, `edit`, `execute` are supported. Tool lists must be YAML lists. Native aliases and delegation are not supported.
 - Optional fields are `skills`, `mcp-servers`, `runtime`, and `model`. Unknown fields fail; duplicate YAML keys and aliases fail.
-- `runtime` is `copilot`, `claude`, or `pi`. Authored models are provider-qualified (`anthropic/<id>` or `copilot/<id>`); do not invent or translate model IDs.
+- `runtime` is `copilot`, `claude`, `pi`, or `pi-durable`. Authored models are provider-qualified (`anthropic/<id>` or `copilot/<id>`); do not invent or translate model IDs.
 - `approval.default: allow` is mandatory and enables unattended execution of declared capabilities. Explain this before converting an agent that previously required interactive approval.
 - Skills resolve to `/app/skills/<name>/SKILL.md`, must be explicitly selected, and cannot grant tools. Package their resources and dependencies too.
 - MCP servers must be explicitly declared and tools selected as `<server>/<tool>` or `<server>/*`. Package local server executables and dependencies. Credentials belong in runtime environment variables, not literal manifest values.
@@ -68,6 +68,7 @@ Supported runtime/provider combinations:
 | copilot | anthropic | ANTHROPIC_API_KEY |
 | claude | anthropic | ANTHROPIC_API_KEY |
 | pi | anthropic | ANTHROPIC_API_KEY |
+| pi-durable | anthropic | ANTHROPIC_API_KEY |
 
 Runtime must be specified in the definition or `RUNTIME`. Environment `PROVIDER` and unqualified `MODEL` fill missing authored model settings. Environment values do not override authored settings: conflicting values fail. Anthropic requires an explicit model ID and API key; Claude subscription credentials are not supported. Copilot needs an entitled account and suitable token, not a classic PAT or Actions `GITHUB_TOKEN`.
 

@@ -38,7 +38,7 @@ Review the supplied code. Do not modify files. Use dependency-review for Node.js
 | `skills` | YAML list of unique bundle names | Optional, `[]` |
 | `approval` | Object containing only `default: allow` | Required, no implicit default |
 | `mcp-servers` | Map of server configurations below | Optional, `{}` |
-| `runtime` | `copilot`, `claude`, or `pi` | Optional in the definition; otherwise `RUNTIME` is required |
+| `runtime` | `copilot`, `claude`, `pi`, or `pi-durable` | Optional in the definition; otherwise `RUNTIME` is required |
 | `model` | `anthropic/<id>` or `copilot/<id>` | Optional, execution-setting fallback |
 
 Every unknown field fails with a field-specific error. In particular `prompt`,
@@ -51,7 +51,7 @@ Instructions belong in the body, not a `prompt` field.
 Only the four case-sensitive aliases below are accepted in v1. There are **no
 additional compatible aliases** (including `view`, `bash`, `Grep`, and `Glob`).
 
-| Capability | Copilot native tools | Claude native tools | Pi native tools |
+| Capability | Copilot native tools | Claude native tools | Pi and Pi Durable tools |
 | --- | --- | --- | --- |
 | `read` | `view` | `Read` | `read` |
 | `search` | `grep`, `glob` | `Grep`, `Glob` | `grep`, `find` |
@@ -67,13 +67,13 @@ fail. A server-qualified MCP selector is the only additional tool form.
 Tool lists are availability constraints, independent of permission approval.
 Empty lists never become inherited access. Skills may imply skill-loading
 infrastructure only: Claude's `Skill` tool loads selected skills on demand;
-Copilot and Pi preload selected skill instructions into the main agent's context.
+Copilot, Pi, and Pi Durable preload selected skill instructions into the main agent's context.
 No skill can add operational tools. Delegation is not supported.
 
 The body is applied to the main agent. Copilot uses the SDK's append-mode
 foundation prompt plus the inline selected agent prompt. Claude explicitly uses
-the `claude_code` system-prompt preset and appends the body. Pi uses the body and
-preloaded skills as its system prompt.
+the `claude_code` system-prompt preset and appends the body. Pi and Pi Durable
+use the body and preloaded skills as their system prompt.
 
 ## Skills
 
@@ -114,8 +114,8 @@ both read and search (the permission kind does not distinguish them); exact tool
 hiding and a native-name PreToolUse backstop distinguish the capabilities. Its MCP permission names are normalized
 from `<server>-<tool>`. Claude uses `dontAsk`, exact allowed tools, a selective
 fallback callback, and a `PreToolUse` backstop that also covers auto-approved calls.
-Pi registers only selected tool definitions and verifies the active tool set before
-prompting. The runner never reads stdin.
+Pi and Pi Durable register only selected tool definitions and verify the active
+tool set before prompting. The runner never reads stdin.
 
 This targets **trusted unattended/remote execution**, not sandboxing. Tools can
 use process-accessible files, credentials, processes, and networks. `execute`
@@ -138,13 +138,13 @@ without whitespace or `/`. `copilot/auto` is not valid authored configuration.
 The provider and ID are authoritative. `MODEL` (an unqualified ID) and `PROVIDER`
 must be unset or exactly match. No name translation or fallback occurs.
 
-| Provider | Copilot runtime | Claude runtime | Pi runtime |
+| Provider | Copilot runtime | Claude runtime | Pi and Pi Durable runtimes |
 | --- | --- | --- | --- |
 | `anthropic` | Anthropic API key, Copilot BYOK inference | Anthropic API key | Anthropic API key |
 | `copilot` | Copilot GitHub token | Configuration error | Configuration error |
 
 Without an authored model, `MODEL`/`PROVIDER` apply. Provider defaults to `copilot`
-for the Copilot runtime and `anthropic` for Claude and Pi. Copilot defaults to `MODEL=auto`;
+for the Copilot runtime and `anthropic` for Claude, Pi, and Pi Durable. Copilot defaults to `MODEL=auto`;
 Anthropic requires an explicit model ID. Copilot inline agents use model policy
 `required`. The runner maintains no model registry: provider rejection is a
 runtime failure, not a validation error. IDs are passed unchanged.
@@ -168,9 +168,9 @@ Exposure is the intersection with the server's own `tools` policy. A directly
 selected tool excluded by that policy fails validation. Servers with no selected
 tools are never connected. Wildcards elsewhere, including mixed per-server
 wildcard/name lists, fail. Server-qualified names translate to Copilot's native
-server tools, Claude's `mcp__<server>__<tool>` names, or Pi's `mcp_<server>-<tool>`
-names. Pi rejects names over Anthropic's 64-character tool name limit and
-schemas that cannot be declared as model tools.
+server tools, Claude's `mcp__<server>__<tool>` names, or `mcp_<server>-<tool>`
+for Pi and Pi Durable. Both Pi runtimes reject names over Anthropic's
+64-character tool name limit and schemas that cannot be declared as model tools.
 
 The shared loader substitutes `$NAME`, `${NAME}`, and `${NAME:-default}` in
 `env` and `headers` values only. Defaults apply to unset or empty values; an
@@ -180,8 +180,8 @@ environment values are not logged.
 
 Selected servers are probed via the MCP SDK to list offered tools and detect
 connection/missing-tool errors before model execution. Copilot and Claude then
-reconnect with an explicit selected-tool filter. Pi retains the validated
-connection and registers only the selected tools. For portability, local commands
+reconnect with an explicit selected-tool filter. Pi and Pi Durable retain the
+validated connection and register only the selected tools. For portability, local commands
 and remote servers must tolerate repeated startup or connections.
 Processes inherit the runner's environment with declared additions/overrides;
 HTTP/SSE receive only explicitly configured headers. No runtime dependency
@@ -196,8 +196,9 @@ config directory, disabled auto memory, strict MCP configuration, no cloud
 connectors, and explicit disabling of bundled plugins/skills. Pi uses in-memory
 settings and sessions, private credentials, and a resource loader that does not
 discover ambient instructions, extensions, templates, skills, or MCP servers.
-Ambient files may
-still be explicitly read as task data; they are not automatic configuration.
+Pi Durable opens an in-memory harness with a private extension registry and only
+explicitly registered tools and prompt sections. Ambient files may still be
+explicitly read as task data; they are not automatic configuration.
 
 Exit codes: `0` success, `1` runtime/provider/timeout/cancellation/incomplete-output
 failure, `2` invalid invocation/configuration/manifest. `3` is reserved for future
